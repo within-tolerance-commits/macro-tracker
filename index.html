@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Macro Tracker</title>
+<meta name="theme-color" content="#1f6f5c">
+<meta name="description" content="Personal kilojoule and macro tracker. Your own foods, your own recipes, works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f5f4; --card: #ffffff; --ink: #191919; --ink2: #5f6664; --line: #dfe4e2;
+  --accent: #1f6f5c; --accent-ink: #ffffff; --soft: #e6f1ee;
+  --warn-bg: #fff4d6; --warn-ink: #6b4a00; --bad-bg: #fde3e3; --bad-ink: #8a1c1c; --ok-ink: #0f6a2a;
+  --series-1: #257de0; --series-2: #f47230; --grid: #e7eaea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #121414; --card: #1c1f1f; --ink: #efefef; --ink2: #a3aaa8; --line: #313636;
+    --accent: #3aa88c; --accent-ink: #08201a; --soft: #1d302b;
+    --warn-bg: #3a2f10; --warn-ink: #f5d37a; --bad-bg: #3d1a1a; --bad-ink: #ffb3b3; --ok-ink: #6fd58a;
+    --series-1: #338ced; --series-2: #e76624; --grid: #2a2f2f;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+header { position: sticky; top: 0; z-index: 5; background: var(--accent); color: var(--accent-ink); padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+header h1 { font-size: 18px; margin: 0; flex: 1; }
+header select { max-width: 50%; font-size: 15px; padding: 6px 8px; border-radius: 8px; border: 0; }
+#previewBar { display: none; background: #e86a10; color: #fff; font-weight: 700; text-align: center; padding: 6px; font-size: 13px; }
+#updateBar { display: none; background: var(--warn-bg); color: var(--warn-ink); padding: 8px 14px; align-items: center; gap: 10px; }
+#updateBar span { flex: 1; }
+main { max-width: 640px; margin: 0 auto; padding: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.card h2 { font-size: 17px; margin: 0 0 8px; display: flex; align-items: baseline; gap: 8px; }
+.card h2 .sub { margin-left: auto; font-size: 14px; font-weight: 500; color: var(--ink2); }
+h3 { font-size: 15px; margin: 14px 0 6px; }
+.muted { color: var(--ink2); font-size: 14px; }
+.small { font-size: 13px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row > .grow { flex: 1; }
+.spread { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+button, .btn { font: inherit; font-size: 15px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 9px 14px; cursor: pointer; min-height: 42px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.danger { color: var(--bad-ink); border-color: var(--bad-ink); background: transparent; }
+button.link { border: 0; background: none; color: var(--accent); padding: 4px 0; min-height: 0; font-weight: 600; }
+button.wide { width: 100%; }
+label { display: block; font-size: 14px; color: var(--ink2); margin: 10px 0 4px; }
+input, select, textarea { font: inherit; font-size: 16px; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+input[type=checkbox], input[type=radio] { width: auto; margin-right: 8px; transform: scale(1.2); }
+.check { display: flex; align-items: center; color: var(--ink); font-size: 15px; margin: 8px 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; }
+.inunit { display: flex; gap: 6px; }
+.inunit select { width: 90px; flex: none; }
+.hero { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.stat { background: var(--soft); border-radius: 10px; padding: 8px; }
+.stat b { display: block; font-size: 18px; }
+.stat span { font-size: 12px; color: var(--ink2); }
+.macros { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 14px; }
+.macros b { font-weight: 700; }
+.note { border-radius: 10px; padding: 8px 10px; margin-top: 10px; font-size: 14px; }
+.note.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.note.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.note.info { background: var(--soft); }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; }
+.item { display: flex; width: 100%; text-align: left; border: 0; background: none; border-radius: 0; padding: 10px 2px; gap: 10px; align-items: center; min-height: 48px; }
+.item .t { flex: 1; min-width: 0; }
+.item .t div:first-child { overflow: hidden; text-overflow: ellipsis; }
+.item .e { white-space: nowrap; font-weight: 600; }
+.datebar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.datebar .d { flex: 1; text-align: center; font-weight: 700; position: relative; }
+.datebar .d input { position: absolute; inset: 0; opacity: 0; }
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+.tabs button { flex: 1; border: 0; border-radius: 0; background: none; padding: 10px 2px; font-size: 13px; color: var(--ink2); min-height: 58px; }
+.tabs button.on { color: var(--accent); font-weight: 700; box-shadow: inset 0 3px 0 var(--accent); }
+dialog { border: 0; border-radius: 16px; padding: 0; width: min(94vw, 600px); max-height: 90vh; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dlg { padding: 16px; }
+.dlg h2 { margin: 0 0 6px; font-size: 19px; padding-right: 40px; }
+.dlg .close { position: absolute; top: 8px; right: 8px; border: 0; background: none; font-size: 24px; min-height: 0; padding: 6px 10px; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.preview { background: var(--soft); border-radius: 10px; padding: 10px; margin-top: 10px; font-size: 15px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+details summary { cursor: pointer; color: var(--accent); font-weight: 600; margin-top: 8px; }
+.chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.chart text { fill: var(--ink2); font-size: 11px; }
+.legend { display: flex; gap: 14px; font-size: 13px; margin: 4px 0; color: var(--ink2); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--card); font-size: 13px; padding: 6px 9px; border-radius: 8px; white-space: pre; display: none; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--ink2); margin-left: 4px; vertical-align: 1px; }
+.ok { color: var(--ok-ink); }
+.bad { color: var(--bad-ink); }
+.notice { font-size: 12px; color: var(--ink2); text-align: center; margin: 16px 8px; }
+@media print { header, .tabs, #updateBar { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<div id="previewBar"></div>
+<header>
+  <h1>Macro Tracker</h1>
+  <select id="personSel" aria-label="Person" data-change="person"></select>
+</header>
+<div id="updateBar"><span>A new version is ready.</span><button id="updateBtn" class="primary">Update</button></div>
+<main id="view"></main>
+<p class="notice">Estimates only, not medical advice. Energy burn figures are approximations. <span id="appVersion">1.0.0</span></p>
+<nav class="tabs">
+  <button data-act="tab" data-tab="today">Today</button>
+  <button data-act="tab" data-tab="foods">Foods</button>
+  <button data-act="tab" data-tab="recipes">Recipes</button>
+  <button data-act="tab" data-tab="progress">Progress</button>
+  <button data-act="tab" data-tab="settings">Settings</button>
+</nav>
+<dialog id="dlg"><div class="dlg"><button class="close" data-act="closeDlg" aria-label="Close">×</button><div id="dlgBody"></div></div></dialog>
+<div id="tip" class="tip"></div>
+
+<script>
+"use strict";
+// ---------- Constants ----------
+const APP_VERSION = "1.0.0";
+const PREVIEW = location.pathname.includes("preview");
+const KEY = PREVIEW ? "mt.preview" : "mt.v1";   // a preview copy keeps its own data, never touching the live app's
+const SCHEMA = 1;
+const KJ_PER_KCAL = 4.184;
+const KJ_PER_KG = 7700 * KJ_PER_KCAL;          // rough rule of thumb: ~7,700 kcal (~32,200 kJ) per kg of body fat
+const MEALS = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snacks", "Snacks"]];
+// Every nutrient the app knows about. Core ones are always shown; the rest can be switched on in Settings.
+// To track something new later, add a line here: old foods simply show it as "unknown" until edited.
+// fdc = USDA FoodData Central nutrient numbers.
+const NUTRIENTS = [
+  { key: "protein", label: "Protein", unit: "g", fdc: "203", core: true },
+  { key: "fat", label: "Fat", unit: "g", fdc: "204", core: true },
+  { key: "carbs", label: "Carbs", unit: "g", fdc: "205", core: true },
+  { key: "satfat", label: "Saturated fat", unit: "g", fdc: "606" },
+  { key: "sugars", label: "Sugars", unit: "g", fdc: "269" },
+  { key: "fibre", label: "Fibre", unit: "g", fdc: "291" },
+  { key: "sodium", label: "Sodium", unit: "mg", fdc: "307" }
+];
+const SEXES = [["male", "Male"], ["female", "Female"], ["nonbinary", "Non-binary / another identity"], ["unspecified", "Prefer not to say"]];
+// Mifflin-St Jeor constant. The published formula only has male and female versions; "average" is the midpoint of the two.
+const FORMULA_K = { male: 5, female: -161, average: -78 };
+const FORMULA_NAMES = { male: "Male formula", female: "Female formula", average: "Average of both" };
+const ACTIVITY = [
+  [1.2, "Mostly sitting (desk work, little walking)"],
+  [1.375, "Lightly active (some walking, on your feet part of the day)"],
+  [1.55, "Active (on your feet most of the day)"],
+  [1.725, "Very active (physical job)"]
+];
+
+// ---------- Small helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = v => { if (v == null) return NaN; const s = String(v).trim().replace(",", "."); return s === "" ? NaN : Number(s); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const r1 = x => Math.round(x * 10) / 10;
+const fmt1 = x => (x == null || isNaN(x)) ? "–" : r1(x).toLocaleString();
+const fmt0 = x => (x == null || isNaN(x)) ? "–" : Math.round(x).toLocaleString();
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseYmd = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const todayStr = () => ymd(new Date());
+const validYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(s || "") && ymd(parseYmd(s)) === s;
+const fmtDate = s => parseYmd(s).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const fmtDateShort = s => parseYmd(s).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+
+// Energy is stored in kJ. The display unit is a setting ("kJ" or "Cal", where 1 Cal = 1 kcal).
+const eUnit = () => S.settings.energyUnit;
+const toDisp = kj => eUnit() === "kJ" ? kj : kj / KJ_PER_KCAL;
+const fromDisp = v => eUnit() === "kJ" ? v : v * KJ_PER_KCAL;
+const fmtE = (kj, unit = true) => (kj == null || isNaN(kj)) ? "–" : Math.round(toDisp(kj)).toLocaleString() + (unit ? " " + eUnit() : "");
+const toKJ = (v, unit) => unit === "kJ" ? v : v * KJ_PER_KCAL;   // unit: "kJ" or "kcal"/"Cal"
+
+// ---------- Saved data ----------
+function blank() {
+  return {
+    schema: SCHEMA,
+    foods: {}, recipes: {}, people: {}, activePerson: null,
+    logs: {},      // logs[personId][YYYY-MM-DD] = { entries: [...], exercise: [...] }
+    weights: {},   // weights[personId] = [{ date, kg }] sorted by date
+    recent: {},    // recent["food:id"] = { amount, unit, t }
+    settings: { energyUnit: "kJ", exerciseUnit: "kcal", extraNutrients: [], usdaKey: "", lastBackup: null }
+  };
+}
+let loadProblem = null;
+function migrate(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d)) throw new Error("not an app data object");
+  const b = blank();
+  const out = { ...b, ...d, settings: { ...b.settings, ...(d.settings || {}) } };
+  for (const k of ["foods", "recipes", "people", "logs", "weights", "recent"]) if (!out[k] || typeof out[k] !== "object") out[k] = {};
+  if (!Array.isArray(out.settings.extraNutrients)) out.settings.extraNutrients = [];
+  // Future data-shape changes go here, step by step from out.schema, never dropping data.
+  out.schema = SCHEMA;
+  return out;
+}
+function load() {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return blank();
+  try { return migrate(JSON.parse(raw)); }
+  catch (e) {
+    // Never throw saved data away: keep the unreadable copy under another name.
+    const spare = KEY + ".unreadable." + Date.now();
+    try { localStorage.setItem(spare, raw); } catch (_) {}
+    loadProblem = "Saved data could not be read, so the app started empty. The old data was kept as \"" + spare + "\". Import a backup in Settings if you have one.";
+    return blank();
+  }
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { alert("Could not save. The phone's storage for this app may be full. Export a backup in Settings now."); }
+}
+let S = load();
+const ui = { tab: "today", date: todayStr(), foodQ: "", add: null, draft: null, after: null };
+
+// ---------- Nutrition maths ----------
+const NKEYS = ["kj", ...NUTRIENTS.map(n => n.key)];
+const shownNutrients = () => NUTRIENTS.filter(n => n.core || S.settings.extraNutrients.includes(n.key));
+// Scale a per-100 g (or mL) nutrient set to an amount. Unknown values (null) stay unknown.
+function scale(per100, amount) {
+  const o = {};
+  for (const k of NKEYS) { const v = per100 ? per100[k] : null; o[k] = (v == null || isNaN(v)) ? null : v * amount / 100; }
+  return o;
+}
+// Add up nutrient sets. tot.miss[k] is true if any item had no value for k.
+function sumN(list) {
+  const tot = { miss: {} };
+  for (const k of NKEYS) tot[k] = 0;
+  for (const n of list) for (const k of NKEYS) { if (n[k] == null) tot.miss[k] = true; else tot[k] += n[k]; }
+  return tot;
+}
+// Convert label figures to per 100 g. basis: "100" or "serving".
+function labelToPer100(vals, basis, servingSize) {
+  const f = basis === "serving" ? 100 / servingSize : 1;
+  const o = {};
+  for (const k of NKEYS) o[k] = (vals[k] == null || isNaN(vals[k])) ? null : vals[k] * f;
+  return o;
+}
+// Energy worked out from the macros (Australian/NZ factors: protein 17, fat 37, carbs 17, fibre 8 kJ/g).
+function energyFromMacros(p) {
+  let kj = 17 * (p.protein || 0) + 37 * (p.fat || 0) + 17 * (p.carbs || 0);
+  if (p.fibre != null) kj += 8 * p.fibre;
+  return kj;
+}
+function recipeInfo(r, foods = S.foods) {
+  const parts = []; let weight = 0; const missing = [];
+  for (const it of r.items || []) {
+    const f = foods[it.foodId];
+    if (!f) { missing.push(it); continue; }
+    weight += it.amount; parts.push(scale(f.per100, it.amount));
+  }
+  const totals = sumN(parts);
+  const basis = r.cookedWeight > 0 ? r.cookedWeight : weight;
+  const servings = r.servings > 0 ? r.servings : 1;
+  let per100 = null;
+  if (basis > 0) { per100 = {}; for (const k of NKEYS) per100[k] = totals.miss[k] ? null : totals[k] * 100 / basis; }
+  return { totals, weight, basis, servings, servingGrams: basis / servings, per100, missing };
+}
+// Something you can log: a food or a recipe.
+function source(kind, id) {
+  if (kind === "food") {
+    const f = S.foods[id]; if (!f) return null;
+    return { name: f.name + (f.brand ? " (" + f.brand + ")" : ""), unit: f.unit || "g", per100: f.per100, servingGrams: f.serving ? f.serving.size : null, servingName: f.serving && f.serving.name ? f.serving.name : "serving" };
+  }
+  const r = S.recipes[id]; if (!r) return null;
+  const info = recipeInfo(r);
+  if (!info.per100) return null;
+  return { name: r.name, unit: "g", per100: info.per100, servingGrams: info.servingGrams, servingName: "serving" };
+}
+const entryGrams = (amount, unit, servingGrams) => unit === "serving" ? amount * servingGrams : amount;
+const entryN = e => scale(e.per100, e.grams);
+
+// ---------- People and energy burn ----------
+function formulaOf(p) { return p.sex === "male" ? "male" : p.sex === "female" ? "female" : (FORMULA_K[p.formula] != null ? p.formula : "average"); }
+function ageOn(birth, date) {
+  if (!validYmd(birth)) return null;
+  const b = parseYmd(birth), d = parseYmd(date);
+  let a = d.getFullYear() - b.getFullYear();
+  if (d.getMonth() < b.getMonth() || (d.getMonth() === b.getMonth() && d.getDate() < b.getDate())) a--;
+  return a;
+}
+// Mifflin-St Jeor resting burn, in kcal/day.
+function bmrKcal(p, kg, age) { return 10 * kg + 6.25 * p.heightCm - 5 * age + FORMULA_K[formulaOf(p)]; }
+function weights(pid) { return S.weights[pid] || (S.weights[pid] = []); }
+function weightOn(pid, date) {
+  const w = S.weights[pid] || []; let best = null;
+  for (const x of w) if (x.date <= date) best = x;
+  return best || w[0] || null;
+}
+function setWeight(pid, date, kg) {
+  const w = weights(pid).filter(x => x.date !== date);
+  if (kg != null) w.push({ date, kg });
+  w.sort((a, b) => a.date < b.date ? -1 : 1);
+  S.weights[pid] = w;
+}
+function day(pid, date, create) {
+  const L = S.logs[pid] || (create ? (S.logs[pid] = {}) : null);
+  if (!L) return { entries: [], exercise: [] };
+  if (!L[date]) { if (!create) return { entries: [], exercise: [] }; L[date] = { entries: [], exercise: [] }; }
+  return L[date];
+}
+const goalKJPerDay = p => (p.goalKgWeek || 0) * KJ_PER_KG / 7;
+// Everything about one person's day.
+function dayCalc(pid, date) {
+  const p = S.people[pid], d = day(pid, date, false);
+  const eaten = sumN(d.entries.map(entryN));
+  const exKJ = d.exercise.reduce((s, x) => s + x.kj, 0);
+  const w = weightOn(pid, date), age = ageOn(p.birth, date);
+  const res = { eaten, exKJ, logged: d.entries.length > 0, bmrKJ: null, baseline: null, baseFrom: null, out: null, target: null, deficit: null, missing: [] };
+  if (!w) res.missing.push("weight");
+  if (!(p.heightCm > 0)) res.missing.push("height");
+  if (age == null) res.missing.push("date of birth");
+  if (!res.missing.length) res.bmrKJ = bmrKcal(p, w.kg, age) * KJ_PER_KCAL;
+  if (p.overrideKJ > 0) { res.baseline = p.overrideKJ; res.baseFrom = "your own figure"; }
+  else if (res.bmrKJ != null) { res.baseline = p.exerciseMode === "garmin" ? res.bmrKJ : res.bmrKJ * (p.activity || 1.2); res.baseFrom = "estimate"; }
+  if (res.baseline != null) {
+    res.out = res.baseline + exKJ;
+    res.target = res.out - goalKJPerDay(p);
+    res.deficit = res.out - eaten.kj;
+  }
+  return res;
+}
+const person = () => S.people[S.activePerson] || null;
+
+// ---------- Built-in self-check ----------
+// Checks the app's maths against worked examples. Runs on every load; the result is shown in Settings.
+function selfCheck() {
+  const out = [], ok = (name, cond) => out.push({ name, pass: !!cond });
+  const near = (a, b, t = 0.01) => Math.abs(a - b) <= t;
+  ok("Resting burn, male formula: 80 kg, 180 cm, 30 y = 1780 kcal", near(bmrKcal({ sex: "male", heightCm: 180 }, 80, 30), 1780));
+  ok("Resting burn, female formula: 60 kg, 165 cm, 40 y = 1270.25 kcal", near(bmrKcal({ sex: "female", heightCm: 165 }, 60, 40), 1270.25));
+  ok("Resting burn, average formula: 70 kg, 170 cm, 35 y = 1509.5 kcal", near(bmrKcal({ sex: "unspecified", heightCm: 170 }, 70, 35), 1509.5));
+  ok("Formula choice respected for non-binary profile", near(bmrKcal({ sex: "nonbinary", formula: "female", heightCm: 170 }, 70, 35), 1426.5));
+  ok("Age: born 15 Jun 1990 is 35 on 14 Jun 2026, 36 on 15 Jun 2026", ageOn("1990-06-15", "2026-06-14") === 35 && ageOn("1990-06-15", "2026-06-15") === 36);
+  ok("1 Cal = 4.184 kJ", near(toKJ(100, "kcal"), 418.4));
+  const p = labelToPer100({ kj: 400, protein: 3, fat: 1.5, carbs: 15 }, "serving", 30);
+  ok("Label per 30 g serve: 400 kJ = 1333.3 kJ per 100 g", near(p.kj, 1333.33) && near(p.protein, 10));
+  const foods = { a: { per100: { kj: 500, protein: 10, fat: 2, carbs: 20, fibre: 1 } }, b: { per100: { kj: 1000, protein: 0, fat: 20, carbs: 10, fibre: null } } };
+  const ri = recipeInfo({ items: [{ foodId: "a", amount: 200 }, { foodId: "b", amount: 100 }], cookedWeight: 250, servings: 4 }, foods);
+  ok("Recipe: 2000 kJ total, 250 g cooked = 800 kJ per 100 g", near(ri.totals.kj, 2000) && near(ri.per100.kj, 800));
+  ok("Recipe: 4 servings = 62.5 g and 500 kJ each", near(ri.servingGrams, 62.5) && near(ri.servingGrams * ri.per100.kj / 100, 500));
+  ok("Recipe: nutrient missing in one ingredient shows as unknown", ri.per100.fibre === null);
+  ok("Recipe with no cooked weight uses raw ingredient weight", near(recipeInfo({ items: [{ foodId: "a", amount: 200 }], servings: 2 }, foods).servingGrams, 100));
+  ok("Logging 2 servings of 62.5 g = 125 g", entryGrams(2, "serving", 62.5) === 125);
+  ok("1 kg of body fat taken as about 32,217 kJ", near(KJ_PER_KG, 32216.8));
+  return out;
+}
+const CHECK = selfCheck();
+const CHECK_OK = CHECK.every(c => c.pass);
+if (!CHECK_OK) console.error("Self-check failed", CHECK.filter(c => !c.pass));
+
+// ---------- Rendering ----------
+function render() {
+  const sel = $("personSel"), ids = Object.keys(S.people);
+  if (S.activePerson && !S.people[S.activePerson]) S.activePerson = null;
+  if (!S.activePerson && ids.length) S.activePerson = ids[0];
+  sel.style.display = ids.length ? "" : "none";
+  sel.innerHTML = ids.map(id => `<option value="${id}"${id === S.activePerson ? " selected" : ""}>${esc(S.people[id].name)}</option>`).join("");
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === ui.tab));
+  const v = $("view");
+  v.innerHTML = (loadProblem ? `<div class="note bad">${esc(loadProblem)}</div>` : "") +
+    (CHECK_OK ? "" : `<div class="note bad"><b>Self-check failed.</b> The app's maths did not match its worked examples. Don't rely on the numbers. Details in Settings.</div>`) +
+    ({ today: viewToday, foods: viewFoods, recipes: viewRecipes, progress: viewProgress, settings: viewSettings }[ui.tab])();
+}
+
+function nutrRow(t) {
+  return `<div class="macros">${shownNutrients().map(n => `<span>${esc(n.label)} <b>${t.miss && t.miss[n.key] && !t[n.key] ? "–" : fmt1(t[n.key]) + (t.miss && t.miss[n.key] ? "*" : "")} ${n.unit}</b></span>`).join("")}</div>` +
+    (shownNutrients().some(n => t.miss && t.miss[n.key]) ? `<div class="muted small">* or –: some foods have no figure for this, so the real total may be higher.</div>` : "");
+}
+
+function viewToday() {
+  const p = person();
+  if (!p) return `<div class="card"><h2>Welcome</h2><p>Set up a profile first. The app uses it to estimate how much energy you burn each day.</p><p class="muted">You can add more people later (for example a partner) and switch between them at the top.</p><button class="primary wide" data-act="editPerson">Set up profile</button></div>`;
+  const pid = S.activePerson, date = ui.date, c = dayCalc(pid, date), d = day(pid, date, false), isToday = date === todayStr();
+  let h = `<div class="datebar"><button data-act="shiftDay" data-n="-1" aria-label="Previous day">‹</button>
+    <div class="d">${isToday ? "Today" : esc(fmtDate(date))}<input type="date" value="${date}" data-change="pickDate" aria-label="Pick date"></div>
+    <button data-act="shiftDay" data-n="1" aria-label="Next day">›</button>${isToday ? "" : `<button data-act="goToday">Today</button>`}</div>`;
+  // Summary
+  h += `<div class="card">`;
+  if (c.target != null) {
+    const left = c.target - c.eaten.kj;
+    h += `<div class="muted">${left >= 0 ? "Left to eat" : "Over target by"}</div><div class="hero ${left >= 0 ? "" : "bad"}">${fmtE(Math.abs(left))}</div>
+      <div class="muted small">Target ${fmtE(c.target)} = burn ${fmtE(c.out)} minus goal ${fmtE(goalKJPerDay(p))}</div>`;
+  } else h += `<div class="note warn">Can't estimate your burn yet: add your ${c.missing.join(", ")} in the profile, or set your own daily figure.<br><button class="link" data-act="editPerson" data-id="${pid}">Edit profile</button></div>`;
+  h += `<div class="stats"><div class="stat"><b>${fmtE(c.eaten.kj, false)}</b><span>Eaten (${eUnit()})</span></div>
+    <div class="stat"><b>${fmtE(c.out, false)}</b><span>Burn, whole day (${eUnit()})</span></div>
+    <div class="stat"><b class="${c.deficit != null && c.deficit < 0 ? "bad" : ""}">${c.deficit == null ? "–" : fmtE(Math.abs(c.deficit), false)}</b><span>${c.deficit != null && c.deficit < 0 ? "Surplus" : "Deficit"} (${eUnit()})</span></div></div>`;
+  h += nutrRow(c.eaten);
+  const garminPending = p.exerciseMode === "garmin" && !d.exercise.length && !(p.overrideKJ > 0);
+  if (garminPending && c.target != null) h += `<div class="note info">Burn so far is your resting burn only. It goes up when you add Garmin's Active figure for the day.</div>`;
+  else if (c.target != null && c.bmrKJ != null && c.target < c.bmrKJ) h += `<div class="note warn">Today's target is below your estimated resting burn (${fmtE(c.bmrKJ)}). That is a steep deficit. Consider a smaller goal in your profile.</div>`;
+  if (c.baseFrom === "your own figure") h += `<div class="muted small" style="margin-top:6px">Using your own daily burn figure (${fmtE(p.overrideKJ)}) instead of the estimate.</div>`;
+  if (backupDue()) h += `<div class="note info">No backup for a while. <button class="link" data-act="exportData">Export a backup</button></div>`;
+  h += `</div>`;
+  // Meals
+  for (const [m, label] of MEALS) {
+    const es = d.entries.filter(e => e.meal === m), t = sumN(es.map(entryN));
+    h += `<div class="card"><h2>${label}<span class="sub">${es.length ? fmtE(t.kj) : ""}</span></h2><ul class="list">` +
+      es.map(e => `<li><button class="item" data-act="editEntry" data-id="${e.id}"><div class="t"><div>${esc(e.name)}</div><div class="muted small">${esc(amountText(e))}</div></div><div class="e">${fmtE(entryN(e).kj)}</div></button></li>`).join("") +
+      `</ul><button class="link" data-act="openAdd" data-meal="${m}">+ Add food</button></div>`;
+  }
+  // Exercise
+  const garmin = p.exerciseMode === "garmin";
+  h += `<div class="card"><h2>${garmin ? "Garmin active energy" : "Exercise"}<span class="sub">${d.exercise.length ? fmtE(c.exKJ) : ""}</span></h2><ul class="list">` +
+    d.exercise.map(x => `<li><button class="item" data-act="editExercise" data-id="${x.id}"><div class="t">${esc(x.name)}</div><div class="e">${fmtE(x.kj)}</div></button></li>`).join("") +
+    `</ul><button class="link" data-act="editExercise">+ Add ${garmin ? "Garmin active energy" : "exercise"}</button>` +
+    (garmin && d.exercise.length > 1 ? `<div class="note warn">Garmin's "Active calories" already include your workouts. Enter the day's total once, or it gets counted twice.</div>` : "") + `</div>`;
+  // Weight
+  const w = (S.weights[pid] || []).find(x => x.date === date);
+  h += `<div class="card"><h2>Weight</h2><div class="row"><div class="grow"><input id="wIn" inputmode="decimal" placeholder="kg" value="${w ? w.kg : ""}" aria-label="Weight in kg"></div><button data-act="saveWeight">${w ? "Update" : "Save"}</button></div>
+    <div class="muted small" style="margin-top:6px">${w ? "Weighed this day." : (weightOn(pid, date) ? "Using last weigh-in: " + fmt1(weightOn(pid, date).kg) + " kg (" + esc(fmtDateShort(weightOn(pid, date).date)) + ")." : "No weigh-ins yet.")}</div></div>`;
+  return h;
+}
+function amountText(e) {
+  const base = e.baseUnit || "g";
+  return e.unit === "serving" ? `${fmt1(e.amount)} × ${esc(e.servingName || "serving")} (${fmt0(e.grams)} ${base})` : `${fmt1(e.amount)} ${base}`;
+}
+
+function foodLine(f) {
+  const p = f.per100;
+  return `<div class="muted small">${fmtE(p.kj)} · P ${fmt1(p.protein)} · F ${fmt1(p.fat)} · C ${fmt1(p.carbs)} per 100 ${esc(f.unit || "g")}${f.source === "usda" ? '<span class="pill">USDA</span>' : ""}</div>`;
+}
+function viewFoods() {
+  return `<div class="card"><h2>My foods<span class="sub">${Object.keys(S.foods).length}</span></h2>
+    <div class="row"><button class="primary grow" data-act="editFood">+ From a label</button><button class="grow" data-act="openUsda">Search USDA</button></div>
+    <label for="foodQ">Search</label><input id="foodQ" type="search" value="${esc(ui.foodQ)}" data-input="foodQ" placeholder="Name or brand">
+    <ul class="list" id="foodList">${foodListHTML()}</ul></div>`;
+}
+const matches = (text, q) => { const t = text.toLowerCase(); return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => t.includes(w)); };
+function foodListHTML() {
+  const fs = Object.values(S.foods).filter(f => matches(f.name + " " + (f.brand || ""), ui.foodQ)).sort((a, b) => a.name.localeCompare(b.name));
+  if (!fs.length) return `<li class="muted" style="padding:10px 0">${Object.keys(S.foods).length ? "No match." : "No foods yet. Add one from a nutrition label, or look it up in USDA."}</li>`;
+  return fs.map(f => `<li><button class="item" data-act="editFood" data-id="${f.id}"><div class="t"><div>${esc(f.name)}${f.brand ? ` <span class="muted">${esc(f.brand)}</span>` : ""}</div>${foodLine(f)}</div></button></li>`).join("");
+}
+
+function viewRecipes() {
+  const rs = Object.values(S.recipes).sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="card"><h2>Recipes<span class="sub">${rs.length}</span></h2>
+    <button class="primary wide" data-act="editRecipe">+ New recipe</button>
+    <ul class="list" style="margin-top:8px">${rs.length ? rs.map(r => {
+      const i = recipeInfo(r);
+      return `<li><button class="item" data-act="editRecipe" data-id="${r.id}"><div class="t"><div>${esc(r.name)}</div><div class="muted small">${i.per100 ? `${fmtE(i.servingGrams * i.per100.kj / 100)} per serving (${fmt0(i.servingGrams)} g) · ${i.servings} servings` : "No ingredients yet"}${i.missing.length ? ' · <span class="bad">ingredient missing</span>' : ""}</div></div></button></li>`;
+    }).join("") : `<li class="muted" style="padding:10px 0">No recipes yet. A recipe is a list of your foods with weights. The app works out the energy per serving or per 100 g.</li>`}</ul></div>`;
+}
+
+// ---------- Progress ----------
+function periodStats(pid, days) {
+  const end = addDays(todayStr(), -1); let n = 0, eaten = 0, out = 0, unknownBurn = 0;
+  for (let i = 0; i < days; i++) {
+    const c = dayCalc(pid, addDays(end, -i));
+    if (!c.logged) continue;
+    if (c.out == null) { unknownBurn++; continue; }
+    n++; eaten += c.eaten.kj; out += c.out;
+  }
+  return { n, eaten, out, deficit: out - eaten, unknownBurn };
+}
+function viewProgress() {
+  const p = person();
+  if (!p) return `<div class="card"><p>Set up a profile first.</p><button class="primary" data-act="editPerson">Set up profile</button></div>`;
+  const pid = S.activePerson;
+  let h = `<div class="card"><h2>Totals</h2><p class="muted small">Completed days only (not today), and only days with food logged. Days without a log are skipped, not counted as zero.</p><table><tr><th></th><th>Last 7 days</th><th>Last 30 days</th></tr>`;
+  const a = periodStats(pid, 7), b = periodStats(pid, 30);
+  const row = (label, f) => `<tr><td>${label}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+  h += row("Days logged", s => s.n) + row("Eaten", s => s.n ? fmtE(s.eaten) : "–") + row("Burned", s => s.n ? fmtE(s.out) : "–") +
+    row("Deficit", s => s.n ? (s.deficit < 0 ? '<span class="bad">surplus ' + fmtE(-s.deficit) + "</span>" : fmtE(s.deficit)) : "–") +
+    row("Average per day", s => s.n ? (s.deficit < 0 ? '<span class="bad">surplus ' + fmtE(-s.deficit / s.n) + "</span>" : fmtE(s.deficit / s.n)) : "–") +
+    row("About", s => s.n ? (s.deficit >= 0 ? "−" : "+") + fmt1(Math.abs(s.deficit) / KJ_PER_KG) + " kg" : "–");
+  h += `</table><p class="muted small">"About" uses the rough rule of 7,700 Cal (32,200 kJ) per kg of body fat. Real weight also moves with water, so trust the weigh-in trend more than this.</p>`;
+  if (a.unknownBurn || b.unknownBurn) h += `<div class="note warn">Some logged days have no burn estimate (profile incomplete) and are left out.</div>`;
+  h += `</div>`;
+  h += deficitChart(pid) + weightChart(pid);
+  return h;
+}
+function niceStep(range, n) { const raw = range / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag; }
+function deficitChart(pid) {
+  const N = 14, end = addDays(todayStr(), -1), days = [];
+  for (let i = N - 1; i >= 0; i--) { const d = addDays(end, -i), c = dayCalc(pid, d); days.push({ d, c, v: c.logged && c.deficit != null ? toDisp(c.deficit) : null }); }
+  const vals = days.filter(x => x.v != null).map(x => x.v);
+  let h = `<div class="card"><h2>Daily deficit<span class="sub">last 14 days</span></h2>`;
+  if (!vals.length) return h + `<p class="muted">Nothing logged in the last 14 days yet.</p></div>`;
+  const W = 340, H = 190, L = 44, R = 6, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
+  let max = Math.max(0, ...vals), min = Math.min(0, ...vals); if (max === min) max = 1;
+  const step = niceStep(max - min, 4); max = Math.ceil(max / step) * step; min = Math.floor(min / step) * step;
+  const y = v => T + (max - v) / (max - min) * ph, bw = pw / N;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily deficit chart">`;
+  for (let v = min; v <= max + 1e-9; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end">${Math.round(v).toLocaleString()}</text>`;
+  days.forEach((x, i) => {
+    const cx = L + i * bw, label = fmtDateShort(x.d);
+    if (i % 2 === (N - 1) % 2) s += `<text x="${cx + bw / 2}" y="${H - 6}" text-anchor="middle">${parseYmd(x.d).getDate()}</text>`;
+    let tip;
+    if (x.v == null) { tip = `${label}\nNo log`; s += `<text x="${cx + bw / 2}" y="${y(0) - 3}" text-anchor="middle">·</text>`; }
+    else {
+      const top = Math.min(y(x.v), y(0)), hgt = Math.max(1, Math.abs(y(x.v) - y(0))), col = x.v >= 0 ? "var(--series-1)" : "var(--series-2)";
+      const r = Math.min(4, hgt, (bw - 4) / 2);
+      // bar with rounded data end, flat on the zero line
+      const x0 = cx + 2, x1 = cx + bw - 2;
+      const path = x.v >= 0
+        ? `M${x0},${y(0)} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x1 - r} Q${x1},${top} ${x1},${top + r} V${y(0)} Z`
+        : `M${x0},${y(0)} V${top + hgt - r} Q${x0},${top + hgt} ${x0 + r},${top + hgt} H${x1 - r} Q${x1},${top + hgt} ${x1},${top + hgt - r} V${y(0)} Z`;
+      s += `<path d="${path}" fill="${col}"/>`;
+      tip = `${label}\nEaten ${fmtE(x.c.eaten.kj)}\nBurned ${fmtE(x.c.out)}\n${x.v >= 0 ? "Deficit " + fmtE(x.c.deficit) : "Surplus " + fmtE(-x.c.deficit)}`;
+    }
+    s += `<rect x="${cx}" y="${T}" width="${bw}" height="${ph}" fill="transparent" data-tip="${esc(tip)}"/>`;
+  });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--ink2)" stroke-width="1"/></svg>`;
+  h += `<div class="legend"><span><i style="background:var(--series-1)"></i>Deficit</span><span><i style="background:var(--series-2)"></i>Surplus</span><span>${eUnit()} per day</span></div>${s}`;
+  h += `<details><summary>Show as table</summary><table><tr><th>Day</th><th>Eaten</th><th>Burned</th><th>Deficit</th></tr>${days.slice().reverse().map(x => `<tr><td>${esc(fmtDate(x.d))}</td><td>${x.c.logged ? fmtE(x.c.eaten.kj, false) : "–"}</td><td>${x.c.logged ? fmtE(x.c.out, false) : "–"}</td><td>${x.v == null ? "no log" : fmtE(x.c.deficit, false)}</td></tr>`).join("")}</table></details></div>`;
+  return h;
+}
+function weightChart(pid) {
+  const w = (S.weights[pid] || []).filter(x => x.date >= addDays(todayStr(), -90));
+  let h = `<div class="card"><h2>Weight<span class="sub">last 90 days</span></h2>`;
+  if (w.length < 2) return h + `<p class="muted">${w.length ? "One weigh-in so far. The trend shows from two." : "No weigh-ins yet. Add them on the Today page."}</p></div>`;
+  const W = 340, H = 180, L = 40, R = 10, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
+  const t0 = parseYmd(w[0].date).getTime(), t1 = Math.max(parseYmd(w[w.length - 1].date).getTime(), t0 + 864e5);
+  let lo = Math.min(...w.map(x => x.kg)), hi = Math.max(...w.map(x => x.kg));
+  if (hi - lo < 2) { const m = (hi + lo) / 2; lo = m - 1; hi = m + 1; }
+  const step = niceStep(hi - lo, 4); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const X = d => L + (parseYmd(d).getTime() - t0) / (t1 - t0) * pw, Y = kg => T + (hi - kg) / (hi - lo) * ph;
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight chart">`;
+  for (let v = lo; v <= hi + 1e-9; v += step) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 4}" y="${Y(v) + 4}" text-anchor="end">${r1(v)}</text>`;
+  s += `<text x="${L}" y="${H - 6}">${esc(fmtDateShort(w[0].date))}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${esc(fmtDateShort(w[w.length - 1].date))}</text>`;
+  s += `<polyline fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" points="${w.map(x => X(x.date) + "," + Y(x.kg)).join(" ")}"/>`;
+  for (const x of w) s += `<circle cx="${X(x.date)}" cy="${Y(x.kg)}" r="4" fill="var(--series-1)" stroke="var(--card)" stroke-width="2"/><circle cx="${X(x.date)}" cy="${Y(x.kg)}" r="14" fill="transparent" data-tip="${esc(fmtDate(x.date) + "\n" + fmt1(x.kg) + " kg")}"/>`;
+  s += `</svg>`;
+  const ch = w[w.length - 1].kg - w[0].kg;
+  h += `<div class="muted small">kg · change over this period: <b>${ch > 0 ? "+" : ""}${fmt1(ch)} kg</b></div>${s}`;
+  h += `<details><summary>Show as table</summary><table><tr><th>Date</th><th>kg</th></tr>${w.slice().reverse().map(x => `<tr><td>${esc(fmtDate(x.date))}</td><td>${fmt1(x.kg)}</td></tr>`).join("")}</table></details></div>`;
+  return h;
+}
+
+// ---------- Settings ----------
+function backupDue() {
+  const hasData = Object.keys(S.foods).length || Object.keys(S.logs).length;
+  if (!hasData) return false;
+  if (!S.settings.lastBackup) return true;
+  return (Date.now() - S.settings.lastBackup) > 14 * 864e5;
+}
+function viewSettings() {
+  const ppl = Object.values(S.people);
+  let h = `<div class="card"><h2>People</h2><ul class="list">${ppl.map(p => `<li><button class="item" data-act="editPerson" data-id="${p.id}"><div class="t"><div>${esc(p.name)}${p.id === S.activePerson ? ' <span class="pill">selected</span>' : ""}</div><div class="muted small">${esc((SEXES.find(s => s[0] === p.sex) || ["", ""])[1])}${p.sex !== "male" && p.sex !== "female" ? " · " + FORMULA_NAMES[formulaOf(p)] : ""}</div></div></button></li>`).join("")}</ul>
+    <button class="link" data-act="editPerson">+ Add person</button>
+    <p class="muted small">Foods and recipes are shared by everyone. Each person has their own log, weigh-ins and targets.</p></div>`;
+  h += `<div class="card"><h2>Display</h2>
+    <label for="eUnitSel">Energy unit</label><select id="eUnitSel" data-change="energyUnit"><option value="kJ"${eUnit() === "kJ" ? " selected" : ""}>Kilojoules (kJ)</option><option value="Cal"${eUnit() === "Cal" ? " selected" : ""}>Calories (Cal = kcal)</option></select>
+    <h3>Extra nutrients</h3><p class="muted small">Protein, fat and carbs are always tracked. Switch on any extras you want to see and enter.</p>
+    ${NUTRIENTS.filter(n => !n.core).map(n => `<label class="check"><input type="checkbox" data-change="extraNut" data-key="${n.key}"${S.settings.extraNutrients.includes(n.key) ? " checked" : ""}>${esc(n.label)} (${n.unit})</label>`).join("")}</div>`;
+  h += `<div class="card"><h2>USDA food search</h2><p class="muted small">USDA FoodData Central is the US government's lab-measured food database. Without your own key the app uses the shared demo key, which allows only a few searches an hour. A free personal key is available from api.data.gov/signup.</p>
+    <label for="usdaKey">Your API key (optional)</label><input id="usdaKey" value="${esc(S.settings.usdaKey)}" data-change="usdaKey" placeholder="DEMO_KEY" autocomplete="off" spellcheck="false"></div>`;
+  h += `<div class="card"><h2>Backup</h2><p class="muted small">Everything is saved only on this phone. Clearing the browser's data or uninstalling deletes it. Export a backup now and then (to Google Drive, email, etc.).</p>
+    <p class="small">Last backup: <b>${S.settings.lastBackup ? esc(new Date(S.settings.lastBackup).toLocaleDateString()) : "never"}</b></p>
+    <div class="row"><button class="primary grow" data-act="exportData">Export backup</button><button class="grow" data-act="importData">Import backup</button></div>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none" data-change="importFile">
+    <p class="muted small" id="persistState"></p></div>`;
+  h += `<div class="card"><h2>Self-check <span class="${CHECK_OK ? "ok" : "bad"}">${CHECK_OK ? "✓ passed" : "✗ FAILED"}</span></h2><details><summary>Show checks</summary><ul class="small">${CHECK.map(c => `<li class="${c.pass ? "ok" : "bad"}">${c.pass ? "✓" : "✗"} ${esc(c.name)}</li>`).join("")}</ul></details></div>`;
+  h += `<div class="card"><h2>About</h2><p class="small">Version <b>${APP_VERSION}</b>${PREVIEW ? " (preview)" : ""}. <span id="swState"></span></p>
+    <p class="muted small">Burn estimates use the Mifflin-St Jeor formula for resting burn, times an activity level, plus the exercise you log. They are estimates: if your weight trend disagrees over a few weeks, trust the trend and set your own daily figure in your profile. Not medical advice.</p></div>`;
+  setTimeout(showPersist, 0);
+  return h;
+}
+function showPersist() {
+  const el = $("persistState"); if (!el || !navigator.storage || !navigator.storage.persisted) return;
+  navigator.storage.persisted().then(p => { if ($("persistState")) $("persistState").textContent = p ? "Storage is marked as persistent: the browser won't clear it on its own when space is low." : "The browser may clear storage if the phone runs low on space. Installing the app to the home screen helps."; });
+  const sw = $("swState"); if (sw) sw.textContent = swStatus;
+}
+
+// ---------- Dialog ----------
+const dlg = $("dlg");
+function openDlg(html) { $("dlgBody").innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+function closeDlg() { if (dlg.open) dlg.close(); ui.add = null; ui.draft = null; ui.after = null; render(); }
+dlg.addEventListener("close", () => { ui.add = null; ui.draft = null; ui.after = null; render(); });
+const val = id => $(id) ? $(id).value : "";
+
+// ---------- Adding food to the log ----------
+function openAdd(meal, keepQ) {
+  ui.add = { meal, q: keepQ ? (ui.add ? ui.add.q : "") : "" };
+  openDlg(`<h2>Add to ${esc(MEALS.find(m => m[0] === meal)[1])}</h2><input id="addQ" type="search" placeholder="Search your foods and recipes" value="${esc(ui.add.q)}" data-input="addQ" autocomplete="off">
+    <ul class="list" id="addList">${addListHTML()}</ul>
+    <div class="actions"><button data-act="newFoodFromAdd">+ New food from label</button><button data-act="usdaFromAdd">Search USDA</button></div>`);
+}
+function addListHTML() {
+  const q = ui.add.q, rec = k => (S.recent[k] || {}).t || 0;
+  const items = [
+    ...Object.values(S.recipes).filter(r => recipeInfo(r).per100).map(r => ({ kind: "recipe", id: r.id, name: r.name, sub: "Recipe" })),
+    ...Object.values(S.foods).map(f => ({ kind: "food", id: f.id, name: f.name + (f.brand ? " " + f.brand : ""), sub: f.brand || "" }))
+  ].filter(x => matches(x.name, q)).sort((a, b) => (rec(b.kind + ":" + b.id) - rec(a.kind + ":" + a.id)) || a.name.localeCompare(b.name));
+  if (!items.length) return `<li class="muted" style="padding:10px 0">${q ? "Nothing matches. Add it as a new food." : "Your library is empty. Add a food from a label to start."}</li>`;
+  return items.slice(0, 60).map(x => `<li><button class="item" data-act="pickAdd" data-kind="${x.kind}" data-id="${x.id}"><div class="t"><div>${esc(x.kind === "food" ? S.foods[x.id].name : x.name)}</div><div class="muted small">${esc(x.sub)}${S.recent[x.kind + ":" + x.id] ? " · recent" : ""}</div></div></button></li>`).join("");
+}
+function amountForm(src, amount, unit, extra = "") {
+  return `<div class="grid2"><div><label for="amt">Amount</label><input id="amt" inputmode="decimal" value="${amount}" data-input="amtPrev"></div>
+    <div><label for="amtUnit">Unit</label><select id="amtUnit" data-change="amtPrev"><option value="g"${unit === "g" ? " selected" : ""}>${esc(src.unit)}</option>${src.servingGrams ? `<option value="serving"${unit === "serving" ? " selected" : ""}>${esc(src.servingName)} (${fmt0(src.servingGrams)} ${esc(src.unit)})</option>` : ""}</select></div></div>${extra}
+    <div class="preview" id="amtPreview">${amountPreview(src)}</div>`;
+}
+function amountPreview(src) {
+  const a = num(val("amt")), u = val("amtUnit") || "g";
+  if (!(a > 0)) return `<span class="muted">Enter an amount.</span>`;
+  const g = entryGrams(a, u, src.servingGrams), n = scale(src.per100, g);
+  return `<b>${fmtE(n.kj)}</b> · ${fmt0(g)} ${esc(src.unit)}${nutrRow(sumN([n]))}`;
+}
+function pickAdd(kind, id) {
+  const src = source(kind, id); if (!src) return;
+  ui.add.kind = kind; ui.add.id = id;
+  const r = S.recent[kind + ":" + id];
+  const unit = r ? (r.unit === "serving" && !src.servingGrams ? "g" : r.unit) : (src.servingGrams ? "serving" : "g");
+  const amount = r && r.unit === unit ? r.amount : (unit === "serving" ? 1 : 100);
+  openDlg(`<h2>${esc(src.name)}</h2>${amountForm(src, amount, unit)}<div class="actions"><button data-act="addBack">Back</button><button class="primary" data-act="addConfirm">Add</button></div>`);
+  ui.src = src; INPUT.amtPrev();
+  setTimeout(() => { const el = $("amt"); if (el) { el.focus(); el.select(); } }, 50);
+}
+function addConfirm() {
+  const a = num(val("amt")), u = val("amtUnit"), src = ui.src, ad = ui.add;
+  if (!(a > 0)) { alert("Enter an amount greater than zero."); return; }
+  const grams = entryGrams(a, u, src.servingGrams);
+  // The entry keeps its own copy of the nutrition, so editing a food later doesn't rewrite past days.
+  day(S.activePerson, ui.date, true).entries.push({ id: uid(), meal: ad.meal, kind: ad.kind, refId: ad.id, name: src.name, amount: a, unit: u, grams, servingGrams: src.servingGrams, servingName: src.servingName, baseUnit: src.unit, per100: { ...src.per100 } });
+  S.recent[ad.kind + ":" + ad.id] = { amount: a, unit: u, t: Date.now() };
+  save(); closeDlg();
+}
+function editEntry(id) {
+  const d = day(S.activePerson, ui.date, false), e = d.entries.find(x => x.id === id); if (!e) return;
+  const src = { unit: e.baseUnit || "g", per100: e.per100, servingGrams: e.servingGrams, servingName: e.servingName || "serving" };
+  ui.src = src; ui.editId = id;
+  openDlg(`<h2>${esc(e.name)}</h2>${amountForm(src, e.amount, e.unit, `<label for="entMeal">Meal</label><select id="entMeal">${MEALS.map(([m, l]) => `<option value="${m}"${m === e.meal ? " selected" : ""}>${l}</option>`).join("")}</select>`)}
+    <p class="muted small">Uses the food's figures from when it was logged.</p>
+    <div class="actions"><button class="danger" data-act="deleteEntry">Delete</button><button class="primary" data-act="saveEntry">Save</button></div>`);
+  INPUT.amtPrev();
+}
+function saveEntry() {
+  const d = day(S.activePerson, ui.date, false), e = d.entries.find(x => x.id === ui.editId); if (!e) return;
+  const a = num(val("amt")); if (!(a > 0)) { alert("Enter an amount greater than zero."); return; }
+  e.amount = a; e.unit = val("amtUnit"); e.grams = entryGrams(a, e.unit, e.servingGrams); e.meal = val("entMeal");
+  save(); closeDlg();
+}
+function deleteEntry() {
+  const d = day(S.activePerson, ui.date, false);
+  d.entries = d.entries.filter(x => x.id !== ui.editId); save(); closeDlg();
+}
+
+// ---------- Exercise ----------
+function editExercise(id) {
+  const p = person(), d = day(S.activePerson, ui.date, false), x = id ? d.exercise.find(e => e.id === id) : null, garmin = p.exerciseMode === "garmin";
+  const unit = x ? (x.unit || "kJ") : S.settings.exerciseUnit;
+  const shown = x ? (unit === "kJ" ? x.kj : x.kj / KJ_PER_KCAL) : "";
+  ui.editId = id || null;
+  openDlg(`<h2>${x ? "Edit" : "Add"} ${garmin ? "Garmin active energy" : "exercise"}</h2>
+    <p class="muted small">${garmin ? "In Garmin Connect, open the day's calories and copy the <b>Active</b> figure (not Total, not Resting). Enter it once, near the end of the day." : "Enter the calories Garmin shows for the workout. Your everyday movement is already covered by your activity level."}</p>
+    <label for="exName">Name</label><input id="exName" value="${esc(x ? x.name : (garmin ? "Garmin active" : ""))}" placeholder="e.g. Gym, run">
+    <label for="exVal">Energy</label><div class="inunit"><input id="exVal" inputmode="decimal" value="${shown === "" ? "" : Math.round(shown)}"><select id="exUnit"><option value="kcal"${unit === "kcal" ? " selected" : ""}>Cal</option><option value="kJ"${unit === "kJ" ? " selected" : ""}>kJ</option></select></div>
+    <div class="actions">${x ? '<button class="danger" data-act="deleteExercise">Delete</button>' : ""}<button class="primary" data-act="saveExercise">Save</button></div>`);
+  setTimeout(() => $("exVal") && $("exVal").focus(), 50);
+}
+function saveExercise() {
+  const v = num(val("exVal")), unit = val("exUnit"), name = val("exName").trim() || "Exercise";
+  if (!(v >= 0)) { alert("Enter the energy as a number."); return; }
+  const kj = toKJ(v, unit);
+  if (kj > 25000 && !confirm(`That's ${fmtE(kj)}, which is a very large figure. Save it anyway?`)) return;
+  const d = day(S.activePerson, ui.date, true);
+  if (ui.editId) Object.assign(d.exercise.find(e => e.id === ui.editId), { name, kj, unit });
+  else d.exercise.push({ id: uid(), name, kj, unit });
+  S.settings.exerciseUnit = unit; save(); closeDlg();
+}
+function deleteExercise() { const d = day(S.activePerson, ui.date, false); d.exercise = d.exercise.filter(e => e.id !== ui.editId); save(); closeDlg(); }
+
+// ---------- Food editor ----------
+function editFood(id, prefill) {
+  const f = id ? S.foods[id] : null, base = f || prefill || {};
+  const p = base.per100 || {}, unit = base.unit || "g";
+  ui.editId = id || null; ui.prefill = prefill || null;
+  const nIn = (n, v) => `<div><label for="n_${n.key}">${esc(n.label)} (${n.unit})${n.core ? "" : " <span class='muted'>optional</span>"}</label><input id="n_${n.key}" inputmode="decimal" value="${v == null ? "" : r1(v)}" data-input="foodCheck"></div>`;
+  const extra = NUTRIENTS.filter(n => !n.core && (S.settings.extraNutrients.includes(n.key) || p[n.key] != null));
+  openDlg(`<h2>${f ? "Edit food" : "New food"}</h2>
+    ${base.source === "usda" ? `<div class="note info">From USDA FoodData Central (${esc(base.sourceRef || "")}). Figures are per 100 g. Check them, then save.</div>` : ""}
+    <label for="fName">Name</label><input id="fName" value="${esc(base.name || "")}" placeholder="e.g. Rolled oats">
+    <label for="fBrand">Brand <span class="muted">optional</span></label><input id="fBrand" value="${esc(base.brand || "")}">
+    <div class="grid2"><div><label for="fUnit">Measured in</label><select id="fUnit" data-change="foodBasis"><option value="g"${unit === "g" ? " selected" : ""}>grams (g)</option><option value="mL"${unit === "mL" ? " selected" : ""}>millilitres (mL)</option></select></div>
+    <div><label for="fBasis">Label figures are</label><select id="fBasis" data-change="foodBasis"><option value="100">per 100 ${esc(unit)}</option><option value="serving">per serving</option></select></div></div>
+    <div class="grid2"><div><label for="fServ">Serving size (<span class="uLbl">${esc(unit)}</span>) <span class="muted" id="servOpt">optional</span></label><input id="fServ" inputmode="decimal" value="${base.serving ? r1(base.serving.size) : ""}" data-input="foodCheck"></div>
+    <div><label for="fServName">Serving name</label><input id="fServName" value="${esc(base.serving ? base.serving.name : "")}" placeholder="e.g. 1 slice"></div></div>
+    <label for="n_kj">Energy</label><div class="inunit"><input id="n_kj" inputmode="decimal" value="${p.kj == null ? "" : Math.round(eUnit() === "kJ" ? p.kj : p.kj / KJ_PER_KCAL)}" data-input="foodCheck"><select id="fEUnit" data-change="foodCheck"><option value="kJ"${eUnit() === "kJ" ? " selected" : ""}>kJ</option><option value="kcal"${eUnit() === "Cal" ? " selected" : ""}>Cal</option></select></div>
+    <div class="grid3">${NUTRIENTS.filter(n => n.core).map(n => nIn(n, p[n.key])).join("")}</div>
+    ${extra.length ? `<div class="grid2">${extra.map(n => nIn(n, p[n.key])).join("")}</div>` : ""}
+    <div id="foodWarn"></div>
+    <div class="actions">${f ? '<button class="danger" data-act="deleteFood">Delete</button>' : ""}<button class="primary" data-act="saveFood">Save</button></div>`);
+  foodCheck();
+}
+function readFood() {
+  const basis = val("fBasis"), serv = num(val("fServ")), vals = {};
+  vals.kj = toKJ(num(val("n_kj")), val("fEUnit"));
+  for (const n of NUTRIENTS) { const el = $("n_" + n.key); vals[n.key] = el ? num(el.value) : NaN; }
+  const prev = ui.editId ? S.foods[ui.editId].per100 : (ui.prefill ? ui.prefill.per100 : {});
+  // A nutrient with no input box keeps its earlier value (e.g. an extra nutrient switched off in Settings).
+  for (const n of NUTRIENTS) if (!$("n_" + n.key)) vals[n.key] = prev && prev[n.key] != null ? (basis === "serving" ? prev[n.key] * serv / 100 : prev[n.key]) : NaN;
+  const errs = [], warns = [];
+  if (!val("fName").trim()) errs.push("Give the food a name.");
+  if (basis === "serving" && !(serv > 0)) errs.push("Enter the serving size, because the figures are per serving.");
+  if (!(vals.kj >= 0)) errs.push("Enter the energy.");
+  for (const n of NUTRIENTS.filter(n => n.core)) if (!(vals[n.key] >= 0)) errs.push(`Enter ${n.label.toLowerCase()} (0 if none).`);
+  for (const n of NUTRIENTS.filter(n => !n.core)) if (!isNaN(vals[n.key]) && vals[n.key] < 0) errs.push(`${n.label} can't be negative.`);
+  for (const k of NKEYS) if (isNaN(vals[k])) vals[k] = null;
+  const per100 = errs.length ? null : labelToPer100(vals, basis, serv);
+  if (per100) {
+    const calc = energyFromMacros(per100);
+    if (Math.abs(calc - per100.kj) > Math.max(150, 0.25 * per100.kj)) warns.push(`The energy doesn't match the macros: they add up to about ${fmtE(calc)} per 100 ${val("fUnit")}, but you entered ${fmtE(per100.kj)}. Check you used the same column (per serve vs per 100 g) and the right unit (kJ vs Cal).`);
+    const mass = per100.protein + per100.fat + per100.carbs;
+    if (val("fUnit") === "g" && mass > 101) warns.push(`Protein + fat + carbs come to ${fmt1(mass)} g per 100 g, which isn't possible. Check the figures.`);
+    if (per100.kj > 3800) warns.push("More than 3,800 kJ per 100 g is above pure fat. Check the unit (kJ vs Cal).");
+    if (per100.sugars != null && per100.sugars > per100.carbs + 0.5) warns.push("Sugars are higher than total carbs. Check the figures.");
+    if (per100.satfat != null && per100.satfat > per100.fat + 0.5) warns.push("Saturated fat is higher than total fat. Check the figures.");
+  }
+  return { errs, warns, per100, basis, serv };
+}
+function foodCheck() {
+  const el = $("foodWarn"); if (!el) return;
+  const unit = val("fUnit"); document.querySelectorAll(".uLbl").forEach(x => x.textContent = unit);
+  const bsel = $("fBasis"); if (bsel) bsel.options[0].textContent = "per 100 " + unit;
+  if ($("servOpt")) $("servOpt").textContent = val("fBasis") === "serving" ? "required" : "optional";
+  const r = readFood();
+  el.innerHTML = r.warns.map(w => `<div class="note warn">${esc(w)}</div>`).join("") +
+    (r.per100 && val("fBasis") === "serving" ? `<div class="muted small" style="margin-top:8px">Per 100 ${esc(unit)}: ${fmtE(r.per100.kj)} · P ${fmt1(r.per100.protein)} · F ${fmt1(r.per100.fat)} · C ${fmt1(r.per100.carbs)}</div>` : "");
+}
+function saveFood() {
+  const r = readFood();
+  if (r.errs.length) { alert(r.errs.join("\n")); return; }
+  if (r.warns.length && !confirm("Please check:\n\n" + r.warns.join("\n\n") + "\n\nSave anyway?")) return;
+  const id = ui.editId || uid(), old = S.foods[id] || {};
+  const pre = ui.prefill || {};
+  S.foods[id] = {
+    id, name: val("fName").trim(), brand: val("fBrand").trim(), unit: val("fUnit"), per100: r.per100,
+    serving: r.serv > 0 ? { size: r.serv, name: val("fServName").trim() } : null,
+    source: old.source || pre.source || "label", sourceRef: old.sourceRef || pre.sourceRef || "", updated: Date.now()
+  };
+  save();
+  const after = ui.after; ui.after = null;
+  if (after && after.type === "add") { ui.add = after.add; pickAdd("food", id); return; }
+  if (after && after.type === "recipe") { ui.draft = after.draft; ui.draft.items.push({ foodId: id, amount: 100 }); recipeDlg(); return; }
+  closeDlg();
+}
+function deleteFood() {
+  const id = ui.editId, f = S.foods[id];
+  const used = Object.values(S.recipes).filter(r => r.items.some(i => i.foodId === id));
+  if (used.length) { alert(`"${f.name}" is used in: ${used.map(r => r.name).join(", ")}. Take it out of those recipes first.`); return; }
+  if (!confirm(`Delete "${f.name}"? Days you've already logged keep their figures.`)) return;
+  delete S.foods[id]; delete S.recent["food:" + id]; save(); closeDlg();
+}
+
+// ---------- USDA search ----------
+function openUsda(after) {
+  ui.after = after || null;
+  openDlg(`<h2>Search USDA</h2><p class="muted small">Lab-measured figures for whole foods (meat, veg, grains, dairy). Results are per 100 g. Needs internet.</p>
+    <div class="row"><input id="uQ" class="grow" type="search" placeholder="e.g. chicken breast raw" style="flex:1"><button class="primary" data-act="usdaSearch">Search</button></div>
+    <label class="check"><input type="checkbox" id="uBranded">Include branded US products</label>
+    <ul class="list" id="uRes"></ul>`);
+  const q = $("uQ"); q.focus(); q.addEventListener("keydown", e => { if (e.key === "Enter") usdaSearch(); });
+}
+function fromFdc(list) {
+  const by = {};
+  for (const n of list || []) { const k = String(n.nutrientNumber || (n.nutrient && n.nutrient.number) || ""); const v = n.value != null ? n.value : n.amount; if (k && typeof v === "number") by[k] = v; }
+  const o = {};
+  o.kj = by["268"] != null ? by["268"] : by["208"] != null ? by["208"] * KJ_PER_KCAL : by["958"] != null ? by["958"] * KJ_PER_KCAL : by["957"] != null ? by["957"] * KJ_PER_KCAL : null;
+  for (const n of NUTRIENTS) o[n.key] = by[n.fdc] != null ? by[n.fdc] : null;
+  return o;
+}
+let usdaResults = [];
+async function usdaSearch() {
+  const q = val("uQ").trim(), out = $("uRes"); if (!q) return;
+  const types = $("uBranded").checked ? ["Foundation", "SR Legacy", "Branded"] : ["Foundation", "SR Legacy"];
+  out.innerHTML = `<li class="muted" style="padding:10px 0">Searching…</li>`;
+  const url = "https://api.nal.usda.gov/fdc/v1/foods/search?api_key=" + encodeURIComponent(S.settings.usdaKey || "DEMO_KEY") +
+    "&query=" + encodeURIComponent(q) + "&pageSize=30&dataType=" + types.map(encodeURIComponent).join(",");
+  let data;
+  try {
+    const r = await fetch(url);
+    if (r.status === 429) throw new Error("Too many searches with the shared demo key. Wait an hour, or add your own free key in Settings.");
+    if (r.status === 403) throw new Error("The API key was refused. Check it in Settings.");
+    if (!r.ok) throw new Error("USDA search failed (error " + r.status + ").");
+    data = await r.json();
+  } catch (e) {
+    out.innerHTML = `<li class="note warn">${esc(navigator.onLine === false ? "No internet connection. USDA search needs a signal. You can still add foods from a label." : (e.message && !/fetch/i.test(e.message) ? e.message : "Couldn't reach USDA. Check your connection."))}</li>`;
+    return;
+  }
+  usdaResults = (data.foods || []).filter(f => types.includes(f.dataType)).map(f => ({
+    name: f.description, brand: f.brandName || f.brandOwner || "", dataType: f.dataType, fdcId: f.fdcId, per100: fromFdc(f.foodNutrients),
+    servingSize: f.servingSize, servingUnit: String(f.servingSizeUnit || "").toLowerCase(), householdServing: f.householdServingFullText || ""
+  }));
+  if (!usdaResults.length) { out.innerHTML = `<li class="muted" style="padding:10px 0">No results.</li>`; return; }
+  out.innerHTML = usdaResults.map((f, i) => `<li><button class="item" data-act="usdaPick" data-i="${i}"${f.per100.kj == null ? " disabled" : ""}><div class="t"><div>${esc(f.name)}</div><div class="muted small">${esc(f.dataType)}${f.brand ? " · " + esc(f.brand) : ""} · ${f.per100.kj == null ? "no energy figure" : `${fmtE(f.per100.kj)} · P ${fmt1(f.per100.protein)} · F ${fmt1(f.per100.fat)} · C ${fmt1(f.per100.carbs)} per 100 g`}</div></div></button></li>`).join("");
+}
+function usdaPick(i) {
+  const f = usdaResults[i]; if (!f) return;
+  const liquid = f.servingUnit === "ml" || f.servingUnit === "mlt";
+  const serving = f.servingSize > 0 && ["g", "grm", "ml", "mlt"].includes(f.servingUnit) ? { size: f.servingSize, name: f.householdServing } : null;
+  const per100 = { ...f.per100 };
+  for (const n of NUTRIENTS) if (n.core && per100[n.key] == null) per100[n.key] = null;
+  const after = ui.after;
+  editFood(null, { name: f.name.charAt(0) + f.name.slice(1).toLowerCase(), brand: f.brand, unit: liquid ? "mL" : "g", per100, serving, source: "usda", sourceRef: f.dataType + " #" + f.fdcId });
+  ui.after = after;
+}
+
+// ---------- Recipe editor ----------
+function editRecipe(id) {
+  const r = id ? S.recipes[id] : null;
+  ui.draft = r ? JSON.parse(JSON.stringify(r)) : { id: null, name: "", items: [], servings: 4, cookedWeight: null, notes: "" };
+  recipeDlg();
+}
+function syncDraft() {
+  const d = ui.draft; if (!d || !$("rName")) return;
+  d.name = val("rName"); d.servings = num(val("rServ")); d.cookedWeight = num(val("rCooked")); if (isNaN(d.cookedWeight)) d.cookedWeight = null; d.notes = val("rNotes");
+  d.items.forEach((it, i) => { const el = $("ri_" + i); if (el) it.amount = num(el.value); });
+}
+function recipeDlg() {
+  const d = ui.draft;
+  openDlg(`<h2>${d.id ? "Edit recipe" : "New recipe"}</h2>
+    <label for="rName">Name</label><input id="rName" value="${esc(d.name)}" placeholder="e.g. Chicken chilli">
+    <h3>Ingredients (raw weights)</h3><ul class="list">${d.items.map((it, i) => {
+      const f = S.foods[it.foodId];
+      return `<li class="row" style="padding:6px 0"><div class="grow">${f ? esc(f.name) : '<span class="bad">Deleted food</span>'}</div><input id="ri_${i}" inputmode="decimal" style="width:90px" value="${isNaN(it.amount) ? "" : it.amount}" data-input="recipeCalc" aria-label="Amount"><span class="muted small">${esc(f ? f.unit : "g")}</span><button data-act="recipeRemove" data-i="${i}" aria-label="Remove">✕</button></li>`;
+    }).join("")}</ul>
+    <button class="link" data-act="recipeAddItem">+ Add ingredient</button>
+    <div class="grid2"><div><label for="rServ">Servings it makes</label><input id="rServ" inputmode="decimal" value="${d.servings > 0 ? d.servings : ""}" data-input="recipeCalc"></div>
+    <div><label for="rCooked">Cooked weight (g) <span class="muted">optional</span></label><input id="rCooked" inputmode="decimal" value="${d.cookedWeight > 0 ? d.cookedWeight : ""}" data-input="recipeCalc"></div></div>
+    <p class="muted small">Weigh the finished dish (minus the pot) for accurate "per 100 g" logging. Cooking changes weight through water loss, so raw weights would be wrong. If left empty, the raw total is used.</p>
+    <label for="rNotes">Notes <span class="muted">optional</span></label><textarea id="rNotes" rows="2">${esc(d.notes || "")}</textarea>
+    <div class="preview" id="rPrev"></div>
+    <div class="actions">${d.id ? '<button class="danger" data-act="deleteRecipe">Delete</button>' : ""}<button class="primary" data-act="saveRecipe">Save</button></div>`);
+  recipeCalc();
+}
+function recipeCalc() {
+  syncDraft(); const el = $("rPrev"); if (!el) return;
+  const d = ui.draft, valid = { ...d, items: d.items.filter(i => i.amount > 0) }, i = recipeInfo(valid);
+  if (!i.per100) { el.innerHTML = `<span class="muted">Add ingredients to see the totals.</span>`; return; }
+  const per = scale(i.per100, i.servingGrams);
+  el.innerHTML = `<div>Whole recipe: <b>${fmtE(i.totals.kj)}</b> · raw weight ${fmt0(i.weight)} g${d.cookedWeight > 0 ? ` · cooked ${fmt0(d.cookedWeight)} g` : ""}</div>
+    <div>Per serving: <b>${fmtE(per.kj)}</b> (${fmt0(i.servingGrams)} g)</div><div>Per 100 g: <b>${fmtE(i.per100.kj)}</b></div>${nutrRow(sumN([per]))}
+    ${d.cookedWeight > 0 && d.cookedWeight > i.weight * 1.6 ? `<div class="note warn">The cooked weight is much more than the ingredients. If you added water, that's fine. Otherwise check it.</div>` : ""}`;
+}
+function recipeAddItem() {
+  syncDraft();
+  ui.add = { q: "", recipe: true };
+  const list = () => {
+    const fs = Object.values(S.foods).filter(f => matches(f.name + " " + (f.brand || ""), ui.add.q)).sort((a, b) => a.name.localeCompare(b.name));
+    return fs.length ? fs.map(f => `<li><button class="item" data-act="recipePick" data-id="${f.id}"><div class="t"><div>${esc(f.name)}${f.brand ? ` <span class="muted">${esc(f.brand)}</span>` : ""}</div>${foodLine(f)}</div></button></li>`).join("") : `<li class="muted" style="padding:10px 0">No match.</li>`;
+  };
+  ui.recipeList = list;
+  openDlg(`<h2>Add ingredient</h2><input id="addQ" type="search" placeholder="Search your foods" data-input="recipeQ" autocomplete="off"><ul class="list" id="addList">${list()}</ul>
+    <div class="actions"><button data-act="recipeBack">Back</button><button data-act="recipeNewFood">+ New food from label</button><button data-act="recipeUsda">Search USDA</button></div>`);
+  $("addQ").focus();
+}
+function saveRecipe() {
+  syncDraft(); const d = ui.draft;
+  const errs = [];
+  if (!d.name.trim()) errs.push("Give the recipe a name.");
+  if (!d.items.length) errs.push("Add at least one ingredient.");
+  if (d.items.some(i => !(i.amount > 0))) errs.push("Every ingredient needs an amount above zero.");
+  if (!(d.servings > 0)) errs.push("Enter how many servings it makes.");
+  if (d.items.some(i => !S.foods[i.foodId])) errs.push("Remove the deleted ingredient.");
+  if (errs.length) { alert(errs.join("\n")); return; }
+  d.id = d.id || uid(); d.name = d.name.trim(); d.updated = Date.now();
+  S.recipes[d.id] = d; save(); closeDlg();
+}
+function deleteRecipe() {
+  if (!confirm(`Delete recipe "${ui.draft.name}"? Days you've already logged keep their figures.`)) return;
+  delete S.recipes[ui.draft.id]; delete S.recent["recipe:" + ui.draft.id]; save(); closeDlg();
+}
+
+// ---------- Person editor ----------
+function editPerson(id) {
+  const p = id ? S.people[id] : null, w = p ? weightOn(id, todayStr()) : null;
+  const o = p || { name: "", sex: "", formula: "average", birth: "", heightCm: "", activity: 1.2, exerciseMode: "garmin", overrideKJ: null, goalKgWeek: 0.5 };
+  ui.editId = id || null;
+  openDlg(`<h2>${p ? "Edit profile" : "New profile"}</h2>
+    <label for="pName">Name</label><input id="pName" value="${esc(o.name)}">
+    <label for="pSex">Sex</label><select id="pSex" data-change="personSex"><option value="">Choose…</option>${SEXES.map(([v, l]) => `<option value="${v}"${o.sex === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+    <div id="pFormulaBox"><label for="pFormula">Which burn formula to use</label><select id="pFormula">${Object.entries(FORMULA_NAMES).map(([v, l]) => `<option value="${v}"${(o.formula || "average") === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <p class="muted small">The standard formula (Mifflin-St Jeor) only has a male and a female version, based on typical body make-up. Pick the one closest to your body, or the average. If you're on hormone therapy, the formula matching your current hormones is usually the closer fit. Your weight trend will show if it needs adjusting.</p></div>
+    <div class="grid2"><div><label for="pBirth">Date of birth</label><input id="pBirth" type="date" value="${esc(o.birth)}"></div>
+    <div><label for="pHeight">Height (cm)</label><input id="pHeight" inputmode="decimal" value="${o.heightCm || ""}"></div></div>
+    <label for="pWeight">Current weight (kg)</label><input id="pWeight" inputmode="decimal" value="${w ? w.kg : ""}">
+    <h3>How you log exercise</h3>
+    <label class="check"><input type="radio" name="pMode" value="garmin"${o.exerciseMode !== "workouts" ? " checked" : ""} data-change="personMode">Garmin's daily Active calories</label>
+    <label class="check"><input type="radio" name="pMode" value="workouts"${o.exerciseMode === "workouts" ? " checked" : ""} data-change="personMode">Workouts only</label>
+    <p class="muted small" id="pModeHelp"></p>
+    <div id="pActBox"><label for="pAct">Daily life (not counting logged workouts)</label><select id="pAct">${ACTIVITY.map(([v, l]) => `<option value="${v}"${o.activity == v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+    <h3>Goal</h3>
+    <label for="pGoal">Weight change per week</label><select id="pGoal">${[[0, "Maintain"], [0.25, "Lose 0.25 kg"], [0.5, "Lose 0.5 kg"], [0.75, "Lose 0.75 kg"], [1, "Lose 1 kg"], [-0.25, "Gain 0.25 kg"], [-0.5, "Gain 0.5 kg"]].map(([v, l]) => `<option value="${v}"${(o.goalKgWeek || 0) == v ? " selected" : ""}>${l} (${v === 0 ? "no deficit" : fmtE(Math.abs(v) * KJ_PER_KG / 7) + "/day " + (v > 0 ? "deficit" : "surplus")})</option>`).join("")}</select>
+    <h3>Your own daily burn <span class="muted">optional</span></h3>
+    <label class="check"><input type="checkbox" id="pOv"${o.overrideKJ > 0 ? " checked" : ""} data-change="personOv">Use my own figure instead of the estimate</label>
+    <div id="pOvBox"><label for="pOvVal" id="pOvLbl"></label><div class="inunit"><input id="pOvVal" inputmode="decimal" value="${o.overrideKJ > 0 ? Math.round(toDisp(o.overrideKJ)) : ""}"><select disabled><option>${eUnit()}</option></select></div><p class="muted small" id="pEst"></p></div>
+    <div class="actions">${p ? '<button class="danger" data-act="deletePerson">Delete person</button>' : ""}<button class="primary" data-act="savePerson">Save</button></div>`);
+  personForm();
+}
+function personForm() {
+  const sex = val("pSex"), mode = (document.querySelector("input[name=pMode]:checked") || {}).value;
+  $("pFormulaBox").style.display = sex && sex !== "male" && sex !== "female" ? "" : "none";
+  $("pActBox").style.display = mode === "workouts" ? "" : "none";
+  $("pModeHelp").textContent = mode === "workouts"
+    ? "Burn = resting burn × daily life level + the workouts you enter."
+    : "Burn = resting burn + Garmin's Active figure for the day (it covers steps and workouts). Best if you wear the watch most of the day.";
+  $("pOvBox").style.display = $("pOv").checked ? "" : "none";
+  $("pOvLbl").textContent = mode === "workouts" ? "Daily burn before logged workouts" : "Resting burn per day (Garmin's \"Resting\" calories work well)";
+  // Show the estimate for comparison.
+  const tmp = { sex: sex || "unspecified", formula: val("pFormula"), heightCm: num(val("pHeight")) }, kg = num(val("pWeight")), age = ageOn(val("pBirth"), todayStr());
+  const est = $("pEst");
+  if (kg > 0 && tmp.heightCm > 0 && age != null) {
+    const b = bmrKcal(tmp, kg, age) * KJ_PER_KCAL;
+    est.textContent = "For comparison, the estimate is " + fmtE(mode === "workouts" ? b * num(val("pAct")) : b) + ".";
+  } else est.textContent = "";
+}
+function savePerson() {
+  const errs = [], warns = [];
+  const name = val("pName").trim(), sex = val("pSex"), birth = val("pBirth"), h = num(val("pHeight")), kg = num(val("pWeight"));
+  const mode = (document.querySelector("input[name=pMode]:checked") || {}).value || "garmin";
+  if (!name) errs.push("Enter a name.");
+  if (!sex) errs.push("Choose an option for sex (\"Prefer not to say\" is fine).");
+  const ov = $("pOv").checked ? fromDisp(num(val("pOvVal"))) : null;
+  if ($("pOv").checked && !(ov > 0)) errs.push("Enter your own daily burn figure, or untick that option.");
+  if (val("pWeight").trim() && !(kg > 0)) errs.push("Weight must be a number in kg.");
+  if (val("pHeight").trim() && !(h > 0)) errs.push("Height must be a number in cm.");
+  if (birth && !validYmd(birth)) errs.push("Date of birth isn't a valid date.");
+  if (errs.length) { alert(errs.join("\n")); return; }
+  if (!birth || !(h > 0) || !(kg > 0)) { if (!ov) warns.push("Without date of birth, height and weight the app can't estimate your burn."); }
+  if (h > 0 && (h < 120 || h > 230)) warns.push(`Height ${h} cm: is that right? Height is in centimetres.`);
+  if (kg > 0 && (kg < 30 || kg > 300)) warns.push(`Weight ${kg} kg: is that right? Weight is in kilograms.`);
+  const age = ageOn(birth, todayStr());
+  if (age != null && age < 18) warns.push("The burn formula is designed for adults, so the estimate may be off for under-18s.");
+  if (warns.length && !confirm(warns.join("\n\n") + "\n\nSave anyway?")) return;
+  const id = ui.editId || uid(), old = S.people[id] || {};
+  S.people[id] = { ...old, id, name, sex, formula: val("pFormula") || "average", birth, heightCm: h > 0 ? h : null, activity: num(val("pAct")) || 1.2, exerciseMode: mode, overrideKJ: ov, goalKgWeek: num(val("pGoal")) || 0 };
+  if (kg > 0) { const cur = weightOn(id, todayStr()); if (!cur || cur.kg !== kg) setWeight(id, todayStr(), kg); }
+  if (!ui.editId) S.activePerson = id;
+  save(); closeDlg();
+}
+function deletePerson() {
+  const p = S.people[ui.editId];
+  if (!confirm(`Delete ${p.name}? This deletes their whole log and weigh-ins on this phone.`)) return;
+  if (!confirm(`Are you sure? Deleted data can only be restored from a backup.`)) return;
+  delete S.people[p.id]; delete S.logs[p.id]; delete S.weights[p.id];
+  if (S.activePerson === p.id) S.activePerson = Object.keys(S.people)[0] || null;
+  save(); closeDlg();
+}
+
+// ---------- Backup ----------
+function exportData() {
+  const blob = new Blob([JSON.stringify({ app: "macro-tracker", exported: new Date().toISOString(), version: APP_VERSION, data: S }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "macro-tracker-backup-" + todayStr() + ".json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  S.settings.lastBackup = Date.now(); save(); render();
+}
+function importFile(input) {
+  const file = input.files && input.files[0]; if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    let d;
+    try {
+      const j = JSON.parse(rd.result);
+      if (j.app !== "macro-tracker" || !j.data) throw new Error("This isn't a Macro Tracker backup file.");
+      d = migrate(j.data);
+      const n = Object.keys(d.foods).length, pp = Object.keys(d.people).length;
+      if (!confirm(`Replace everything on this phone with this backup?\n\nBackup from ${new Date(j.exported).toLocaleString()}\n${pp} people, ${n} foods, ${Object.keys(d.recipes).length} recipes.\n\nYour current data will be kept as a spare copy in the browser.`)) return;
+    } catch (e) { alert("Couldn't import: " + (e.message || e)); return; }
+    try { localStorage.setItem(KEY + ".beforeImport", JSON.stringify(S)); } catch (_) {}
+    S = d; save(); closeDlg(); ui.tab = "today"; render();
+    alert("Backup imported.");
+  };
+  rd.readAsText(file); input.value = "";
+}
+
+// ---------- Events ----------
+const ACT = {
+  tab: el => { ui.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
+  closeDlg, shiftDay: el => { ui.date = addDays(ui.date, +el.dataset.n); render(); }, goToday: () => { ui.date = todayStr(); render(); },
+  openAdd: el => openAdd(el.dataset.meal), pickAdd: el => pickAdd(el.dataset.kind, el.dataset.id), addBack: () => openAdd(ui.add.meal, true), addConfirm,
+  newFoodFromAdd: () => { const add = ui.add; editFood(null); ui.after = { type: "add", add }; },
+  usdaFromAdd: () => { const add = ui.add; openUsda({ type: "add", add }); },
+  editEntry: el => editEntry(el.dataset.id), saveEntry, deleteEntry,
+  editExercise: el => editExercise(el.dataset.id), saveExercise, deleteExercise,
+  saveWeight: () => { const v = val("wIn").trim(), kg = num(v); if (v && !(kg > 20 && kg < 400)) { alert("Enter weight in kg."); return; } setWeight(S.activePerson, ui.date, v ? kg : null); save(); render(); },
+  editFood: el => editFood(el.dataset.id), saveFood, deleteFood,
+  openUsda: () => openUsda(), usdaSearch, usdaPick: el => usdaPick(+el.dataset.i),
+  editRecipe: el => editRecipe(el.dataset.id), saveRecipe, deleteRecipe, recipeAddItem,
+  recipeRemove: el => { syncDraft(); ui.draft.items.splice(+el.dataset.i, 1); recipeDlg(); },
+  recipePick: el => { ui.draft.items.push({ foodId: el.dataset.id, amount: 100 }); recipeDlg(); setTimeout(() => { const i = $("ri_" + (ui.draft.items.length - 1)); if (i) { i.focus(); i.select(); } }, 50); },
+  recipeBack: () => recipeDlg(),
+  recipeNewFood: () => { const draft = ui.draft; editFood(null); ui.after = { type: "recipe", draft }; },
+  recipeUsda: () => { const draft = ui.draft; openUsda({ type: "recipe", draft }); },
+  editPerson: el => editPerson(el.dataset.id), savePerson, deletePerson,
+  exportData, importData: () => $("importFile").click()
+};
+const INPUT = {
+  foodQ: el => { ui.foodQ = el.value; $("foodList").innerHTML = foodListHTML(); },
+  addQ: el => { ui.add.q = el.value; $("addList").innerHTML = addListHTML(); },
+  recipeQ: el => { ui.add.q = el.value; $("addList").innerHTML = ui.recipeList(); },
+  amtPrev: () => { $("amtPreview").innerHTML = amountPreview(ui.src); },
+  foodCheck, recipeCalc
+};
+const CHANGE = {
+  person: el => { S.activePerson = el.value; save(); render(); },
+  pickDate: el => { if (validYmd(el.value)) { ui.date = el.value; render(); } },
+  energyUnit: el => { S.settings.energyUnit = el.value; save(); render(); },
+  extraNut: el => { const k = el.dataset.key, a = S.settings.extraNutrients.filter(x => x !== k); if (el.checked) a.push(k); S.settings.extraNutrients = a; save(); render(); },
+  usdaKey: el => { S.settings.usdaKey = el.value.trim(); save(); },
+  importFile: el => importFile(el),
+  amtPrev: () => { $("amtPreview").innerHTML = amountPreview(ui.src); },
+  foodBasis: foodCheck, foodCheck, personSex: personForm, personMode: personForm, personOv: personForm
+};
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
+  const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el); }
+});
+document.addEventListener("input", e => { const f = INPUT[e.target.dataset.input]; if (f) f(e.target); if (dlg.open && ["pHeight", "pWeight", "pBirth", "pAct", "pFormula", "pOvVal"].includes(e.target.id)) personForm(); });
+document.addEventListener("change", e => { const f = CHANGE[e.target.dataset.change]; if (f) f(e.target); if (dlg.open && ["pBirth", "pAct", "pFormula"].includes(e.target.id)) personForm(); });
+// Chart tooltips: hover on a computer, tap on a phone.
+const tip = $("tip");
+function showTip(e) {
+  const t = e.target.closest && e.target.closest("[data-tip]");
+  if (!t) { tip.style.display = "none"; return; }
+  tip.textContent = t.getAttribute("data-tip"); tip.style.display = "block";
+  const w = tip.offsetWidth, x = Math.min(window.innerWidth - w - 8, Math.max(8, e.clientX - w / 2));
+  tip.style.left = x + "px"; tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 14) + "px";
+}
+document.addEventListener("pointerover", showTip);
+document.addEventListener("pointerdown", showTip);
+window.addEventListener("scroll", () => { tip.style.display = "none"; }, { passive: true });
+// Re-check the date when the app comes back to the front (it may have been open since yesterday).
+let lastToday = todayStr();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && todayStr() !== lastToday) { if (ui.date === lastToday) ui.date = todayStr(); lastToday = todayStr(); render(); } });
+
+// ---------- Preview mode ----------
+if (PREVIEW) {
+  document.title = "PREVIEW · " + document.title;
+  const b = $("previewBar"); b.style.display = "block";
+  b.textContent = "PREVIEW / TEST VERSION. Saved data is separate from the live app.";
+}
+
+// ---------- Offline support ----------
+let swStatus = "";
+(function () {
+  if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) { swStatus = "Offline use not available from a local file."; return; }
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(reg => {
+    const offer = w => { $("updateBar").style.display = "flex"; $("updateBtn").onclick = () => w.postMessage("SKIP_WAITING"); };
+    if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+    reg.addEventListener("updatefound", () => {
+      const w = reg.installing;
+      w.addEventListener("statechange", () => { if (w.state === "installed" && navigator.serviceWorker.controller) offer(w); });
+    });
+    swStatus = "Ready for offline use ✓";
+  }).catch(() => { swStatus = "Offline use couldn't be set up."; });
+})();
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+render();
+</script>
+</body>
+</html>
