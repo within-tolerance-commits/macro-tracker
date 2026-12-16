@@ -102,6 +102,9 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .mbar div:first-child { border-radius: 4px 0 0 4px; }
 .mbar div:last-child { border-radius: 0 4px 4px 0; }
 .mbar div:only-child { border-radius: 4px; }
+.mwrap { position: relative; margin-top: 12px; }
+.mwrap .mbar { margin-top: 0; }
+.mtick { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; background: var(--ink); border-radius: 2px; box-shadow: 0 0 0 1.5px var(--card); }
 .mleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-top: 6px; }
 .mleg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--card); font-size: 13px; padding: 6px 9px; border-radius: 8px; white-space: pre; display: none; }
@@ -272,14 +275,30 @@ function macroSplit(t) {
   raw.slice().sort((a, b) => (b.v % 1) - (a.v % 1)).forEach(x => { if (left > 0 && x.v > 0) { out[x.k]++; left--; } });
   return out;
 }
-function macroBar(t) {
-  const pc = macroSplit(t);
-  if (!pc) return "";
-  const keys = ["protein", "fat", "carbs"].filter(k => pc[k] > 0);
+// Grams of a macro that make up a given share of a day's energy target.
+const macroTargetGrams = (targetKJ, pct, k) => targetKJ * pct / 100 / MACRO_KJ[k];
+const validMacroTarget = m => m && ["protein", "fat", "carbs"].every(k => m[k] >= 0) && Math.abs(m.protein + m.fat + m.carbs - 100) < 0.5;
+// tg: the person's target % (or null). targetKJ: today's energy target (or null).
+function macroBar(t, tg, targetKJ) {
+  const pc = macroSplit(t), keys3 = ["protein", "fat", "carbs"];
   const lbl = k => NUTRIENTS.find(n => n.key === k).label;
-  return `<div class="mbar" role="img" aria-label="Energy from protein ${pc.protein}%, fat ${pc.fat}%, carbs ${pc.carbs}%">${keys.map(k =>
-    `<div style="flex:${pc[k]} 0 0;background:${MACRO_COL[k]}" data-tip="${esc(lbl(k) + "\n" + pc[k] + "% of energy\n" + fmt1(t[k]) + " g")}">${pc[k] >= 12 ? pc[k] + "%" : ""}</div>`).join("")}</div>
-    <div class="mleg">${["protein", "fat", "carbs"].map(k => `<span><i style="background:${MACRO_COL[k]}"></i>${lbl(k)} <b>${pc[k]}%</b></span>`).join("")}<span class="muted">of energy</span></div>`;
+  const hasT = validMacroTarget(tg);
+  if (!pc && !hasT) return "";
+  let h = "";
+  if (pc) {
+    const keys = keys3.filter(k => pc[k] > 0);
+    h += `<div class="mwrap"><div class="mbar" role="img" aria-label="Energy from protein ${pc.protein}%, fat ${pc.fat}%, carbs ${pc.carbs}%${hasT ? `. Targets ${tg.protein}%, ${tg.fat}%, ${tg.carbs}%` : ""}">${keys.map(k =>
+      `<div style="flex:${pc[k]} 0 0;background:${MACRO_COL[k]}" data-tip="${esc(lbl(k) + "\n" + pc[k] + "% of energy" + (hasT ? " (target " + tg[k] + "%)" : "") + "\n" + fmt1(t[k]) + " g")}">${pc[k] >= 12 ? pc[k] + "%" : ""}</div>`).join("")}</div>`;
+    // Target marks: where protein should end, and where fat should end.
+    if (hasT) for (const x of [tg.protein, tg.protein + tg.fat]) if (x > 0 && x < 100) h += `<div class="mtick" style="left:${x}%" aria-hidden="true"></div>`;
+    h += `</div>`;
+  } else h += `<div class="muted small" style="margin-top:12px">Macro bar appears when you log food.</div>`;
+  h += `<div class="mleg">${keys3.map(k => `<span><i style="background:${MACRO_COL[k]}"></i>${lbl(k)} <b>${pc ? pc[k] + "%" : "–"}</b>${hasT ? ` <span class="muted">/ ${tg[k]}%</span>` : ""}</span>`).join("")}<span class="muted">of energy${hasT ? " · actual / target" : ""}</span></div>`;
+  if (hasT) {
+    h += `<div class="muted small" style="margin-top:4px">${pc ? "▍ marks show where each target split falls on the bar. " : ""}` +
+      (targetKJ > 0 ? `Target today: ${keys3.map(k => `${lbl(k)} ${fmt0(t[k] || 0)} of ${fmt0(macroTargetGrams(targetKJ, tg[k], k))} g`).join(" · ")}` : "") + `</div>`;
+  }
+  return h;
 }
 function recipeInfo(r, foods = S.foods) {
   const parts = []; let weight = 0; const missing = [];
@@ -385,6 +404,9 @@ function selfCheck() {
   ok("Macro split: 100 g P, 50 g F, 200 g C = 24% / 27% / 49%", ms.protein === 24 && ms.fat === 27 && ms.carbs === 49);
   const m3 = macroSplit({ protein: 1, fat: 17 / 37, carbs: 1 });
   ok("Macro split always adds up to 100%", m3.protein + m3.fat + m3.carbs === 100);
+  ok("Macro target: 30% of 8,000 kJ as protein = 141.2 g", near(macroTargetGrams(8000, 30, "protein"), 141.18));
+  ok("Macro target: 30% of 8,000 kJ as fat = 64.9 g", near(macroTargetGrams(8000, 30, "fat"), 64.86));
+  ok("Macro targets must add up to 100%", validMacroTarget({ protein: 30, fat: 30, carbs: 40 }) && !validMacroTarget({ protein: 30, fat: 30, carbs: 30 }));
   ok("Macro split with nothing eaten shows no bar", macroSplit({ protein: 0, fat: 0, carbs: 0 }) === null);
   ok("1 kg of body fat taken as about 32,217 kJ", near(KJ_PER_KG, 32216.8));
   return out;
@@ -429,7 +451,7 @@ function viewToday() {
   h += `<div class="stats"><div class="stat"><b>${fmtE(c.eaten.kj, false)}</b><span>Eaten (${eUnit()})</span></div>
     <div class="stat"><b>${fmtE(c.out, false)}</b><span>Burn, whole day (${eUnit()})</span></div>
     <div class="stat"><b class="${c.deficit != null && c.deficit < 0 ? "bad" : ""}">${c.deficit == null ? "–" : fmtE(Math.abs(c.deficit), false)}</b><span>${c.deficit != null && c.deficit < 0 ? "Surplus" : "Deficit"} (${eUnit()})</span></div></div>`;
-  h += nutrRow(c.eaten) + macroBar(c.eaten);
+  h += nutrRow(c.eaten) + macroBar(c.eaten, p.macroTarget, c.target);
   const garminPending = p.exerciseMode === "garmin" && !d.exercise.length && !(p.overrideKJ > 0);
   if (garminPending && c.target != null) h += `<div class="note info">Burn so far is your resting burn only. It goes up when you add Garmin's Active figure for the day.</div>`;
   else if (c.target != null && c.bmrKJ != null && c.target < c.bmrKJ) h += `<div class="note warn">Today's target is below your estimated resting burn (${fmtE(c.bmrKJ)}). That is a steep deficit. Consider a smaller goal in your profile.</div>`;
@@ -927,6 +949,11 @@ function editPerson(id) {
     <div id="pActBox"><label for="pAct">Daily life (not counting logged workouts)</label><select id="pAct">${ACTIVITY.map(([v, l]) => `<option value="${v}"${o.activity == v ? " selected" : ""}>${l}</option>`).join("")}</select></div>
     <h3>Goal</h3>
     <label for="pGoal">Weight change per week</label><select id="pGoal">${[[0, "Maintain"], [0.25, "Lose 0.25 kg"], [0.5, "Lose 0.5 kg"], [0.75, "Lose 0.75 kg"], [1, "Lose 1 kg"], [-0.25, "Gain 0.25 kg"], [-0.5, "Gain 0.5 kg"]].map(([v, l]) => `<option value="${v}"${(o.goalKgWeek || 0) == v ? " selected" : ""}>${l} (${v === 0 ? "no deficit" : fmtE(Math.abs(v) * KJ_PER_KG / 7) + "/day " + (v > 0 ? "deficit" : "surplus")})</option>`).join("")}</select>
+    <h3>Macro targets <span class="muted">optional</span></h3>
+    <label class="check"><input type="checkbox" id="pMacOn"${validMacroTarget(o.macroTarget) ? " checked" : ""} data-change="personForm">Set target % of energy</label>
+    <div id="pMacBox"><div class="grid3">${[["protein", "Protein"], ["fat", "Fat"], ["carbs", "Carbs"]].map(([k, l]) => `<div><label for="pMac_${k}">${l} %</label><input id="pMac_${k}" inputmode="decimal" value="${o.macroTarget && o.macroTarget[k] != null ? o.macroTarget[k] : ""}"></div>`).join("")}</div>
+      <p class="small" id="pMacSum"></p>
+      <p class="muted small">For reference, Australian dietary guidelines give ranges of about protein 15–25%, fat 20–35% and carbs 45–65% of energy. Higher-protein targets are common when losing weight or training.</p></div>
     <h3>Your own daily burn <span class="muted">optional</span></h3>
     <label class="check"><input type="checkbox" id="pOv"${o.overrideKJ > 0 ? " checked" : ""} data-change="personOv">Use my own figure instead of the estimate</label>
     <div id="pOvBox"><label for="pOvVal" id="pOvLbl"></label><div class="inunit"><input id="pOvVal" inputmode="decimal" value="${o.overrideKJ > 0 ? Math.round(toDisp(o.overrideKJ)) : ""}"><select disabled><option>${eUnit()}</option></select></div><p class="muted small" id="pEst"></p></div>
@@ -941,6 +968,9 @@ function personForm() {
     ? "Burn = resting burn × daily life level + the workouts you enter."
     : "Burn = resting burn + Garmin's Active figure for the day (it covers steps and workouts). Best if you wear the watch most of the day.";
   $("pOvBox").style.display = $("pOv").checked ? "" : "none";
+  $("pMacBox").style.display = $("pMacOn").checked ? "" : "none";
+  const mt = readMacroTarget();
+  $("pMacSum").innerHTML = isNaN(mt.sum) ? "" : `Total: <b class="${Math.abs(mt.sum - 100) < 0.5 ? "ok" : "bad"}">${fmt1(mt.sum)}%</b>${Math.abs(mt.sum - 100) < 0.5 ? " ✓" : " (must be 100%)"}`;
   $("pOvLbl").textContent = mode === "workouts" ? "Daily burn before logged workouts" : "Resting burn per day (Garmin's \"Resting\" calories work well)";
   // Show the estimate for comparison.
   const tmp = { sex: sex || "unspecified", formula: val("pFormula"), heightCm: num(val("pHeight")) }, kg = num(val("pWeight")), age = ageOn(val("pBirth"), todayStr());
@@ -949,6 +979,11 @@ function personForm() {
     const b = bmrKcal(tmp, kg, age) * KJ_PER_KCAL;
     est.textContent = "For comparison, the estimate is " + fmtE(mode === "workouts" ? b * num(val("pAct")) : b) + ".";
   } else est.textContent = "";
+}
+function readMacroTarget() {
+  const m = {}; let sum = 0;
+  for (const k of ["protein", "fat", "carbs"]) { m[k] = num(val("pMac_" + k)); sum += m[k]; }
+  return { m, sum };
 }
 function savePerson() {
   const errs = [], warns = [];
@@ -961,6 +996,13 @@ function savePerson() {
   if (val("pWeight").trim() && !(kg > 0)) errs.push("Weight must be a number in kg.");
   if (val("pHeight").trim() && !(h > 0)) errs.push("Height must be a number in cm.");
   if (birth && !validYmd(birth)) errs.push("Date of birth isn't a valid date.");
+  let macroTarget = null;
+  if ($("pMacOn").checked) {
+    const mt = readMacroTarget();
+    if (["protein", "fat", "carbs"].some(k => !(mt.m[k] >= 0))) errs.push("Enter a macro target % for protein, fat and carbs (0 is allowed).");
+    else if (Math.abs(mt.sum - 100) >= 0.5) errs.push(`Macro targets add up to ${fmt1(mt.sum)}%. They must add up to 100%.`);
+    else macroTarget = mt.m;
+  }
   if (errs.length) { alert(errs.join("\n")); return; }
   if (!birth || !(h > 0) || !(kg > 0)) { if (!ov) warns.push("Without date of birth, height and weight the app can't estimate your burn."); }
   if (h > 0 && (h < 120 || h > 230)) warns.push(`Height ${h} cm: is that right? Height is in centimetres.`);
@@ -969,7 +1011,7 @@ function savePerson() {
   if (age != null && age < 18) warns.push("The burn formula is designed for adults, so the estimate may be off for under-18s.");
   if (warns.length && !confirm(warns.join("\n\n") + "\n\nSave anyway?")) return;
   const id = ui.editId || uid(), old = S.people[id] || {};
-  S.people[id] = { ...old, id, name, sex, formula: val("pFormula") || "average", birth, heightCm: h > 0 ? h : null, activity: num(val("pAct")) || 1.2, exerciseMode: mode, overrideKJ: ov, goalKgWeek: num(val("pGoal")) || 0 };
+  S.people[id] = { ...old, id, name, sex, formula: val("pFormula") || "average", birth, heightCm: h > 0 ? h : null, activity: num(val("pAct")) || 1.2, exerciseMode: mode, overrideKJ: ov, goalKgWeek: num(val("pGoal")) || 0, macroTarget };
   if (kg > 0) { const cur = weightOn(id, todayStr()); if (!cur || cur.kg !== kg) setWeight(id, todayStr(), kg); }
   if (!ui.editId) S.activePerson = id;
   save(); closeDlg();
@@ -1047,13 +1089,13 @@ const CHANGE = {
   usdaKey: el => { S.settings.usdaKey = el.value.trim(); save(); },
   importFile: el => importFile(el),
   amtPrev: () => { $("amtPreview").innerHTML = amountPreview(ui.src); },
-  foodBasis: foodCheck, foodCheck, personSex: personForm, personMode: personForm, personOv: personForm
+  foodBasis: foodCheck, foodCheck, personForm, personSex: personForm, personMode: personForm, personOv: personForm
 };
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if (!el || el.disabled) return;
   const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el); }
 });
-document.addEventListener("input", e => { const f = INPUT[e.target.dataset.input]; if (f) f(e.target); if (dlg.open && ["pHeight", "pWeight", "pBirth", "pAct", "pFormula", "pOvVal"].includes(e.target.id)) personForm(); });
+document.addEventListener("input", e => { const f = INPUT[e.target.dataset.input]; if (f) f(e.target); if (dlg.open && (["pHeight", "pWeight", "pBirth", "pAct", "pFormula", "pOvVal"].includes(e.target.id) || e.target.id.startsWith("pMac_"))) personForm(); });
 document.addEventListener("change", e => { const f = CHANGE[e.target.dataset.change]; if (f) f(e.target); if (dlg.open && ["pBirth", "pAct", "pFormula"].includes(e.target.id)) personForm(); });
 // Chart tooltips: hover on a computer, tap on a phone.
 const tip = $("tip");

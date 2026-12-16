@@ -21,7 +21,7 @@ Read this before changing anything. The owner is new to coding. Explain changes 
 - Override: a person can set their own daily burn figure (resting burn in Garmin mode, pre-workout burn in workouts mode).
 - Goal: kg/week, converted at 7,700 kcal (≈32,217 kJ) per kg.
 - Progress totals count only completed days with food logged.
-- Today shows a continuous bar of the % of energy from protein, fat and carbs (17/37/17 kJ per g, whole numbers adding to 100). From v1.1.0.
+- Today shows a continuous bar of the % of energy from protein, fat and carbs (17/37/17 kJ per g, whole numbers adding to 100). From v1.1.0. Optional per-person target % (`macroTarget`, must total 100) shows as marks on the bar and as grams of today's energy target.
 
 ## Data (localStorage `mt.v1`; preview copies use `mt.preview`)
 - `foods`, `recipes` (shared by all people), `people`, `logs[personId][date] = {entries, exercise}`, `weights[personId]`, `recent`, `settings`. `schema` number for migrations.
