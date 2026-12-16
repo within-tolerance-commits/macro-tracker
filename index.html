@@ -120,7 +120,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 </header>
 <div id="updateBar"><span>A new version is ready.</span><button id="updateBtn" class="primary">Update</button></div>
 <main id="view"></main>
-<p class="notice">Estimates only, not medical advice. Energy burn figures are approximations. <span id="appVersion">1.1.0</span></p>
+<p class="notice">Estimates only, not medical advice. Energy burn figures are approximations. <span id="appVersion">1.2.0</span></p>
 <nav class="tabs">
   <button data-act="tab" data-tab="today">Today</button>
   <button data-act="tab" data-tab="foods">Foods</button>
@@ -134,7 +134,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 <script>
 "use strict";
 // ---------- Constants ----------
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.2.0";
 const PREVIEW = location.pathname.includes("preview");
 const KEY = PREVIEW ? "mt.preview" : "mt.v1";   // a preview copy keeps its own data, never touching the live app's
 const SCHEMA = 1;
@@ -386,12 +386,24 @@ function selfCheck() {
   const m3 = macroSplit({ protein: 1, fat: 17 / 37, carbs: 1 });
   ok("Macro split always adds up to 100%", m3.protein + m3.fat + m3.carbs === 100);
   ok("Macro split with nothing eaten shows no bar", macroSplit({ protein: 0, fat: 0, carbs: 0 }) === null);
+  { // Recipe sharing: round trip, including non-English letters, and matching foods already in the library
+    const fz = { a: { id: "a", name: "Crème fraîche", brand: "", unit: "g", per100: { kj: 1250, protein: 2.4, fat: 30, carbs: 3, fibre: null } }, b: { id: "b", name: "Oats", brand: "", unit: "g", per100: { kj: 1550, protein: 11, fat: 8, carbs: 57.5 } } };
+    const rec = { name: "Test bake", servings: 3, cookedWeight: 400, notes: "", items: [{ foodId: "a", amount: 100 }, { foodId: "b", amount: 250 }] };
+    let back = null; try { back = parseShared("some text\n" + SHARE_TAG + b64enc(JSON.stringify(recipePayload(rec, fz)))); } catch (e) {}
+    const enc = SHARE_TAG + b64enc(JSON.stringify(recipePayload(rec, fz)));
+    let t2 = null; try { t2 = parseShared("Fwd:\n" + enc + "\n\nSent from my phone"); } catch (e) {}
+    let t3 = null; try { t3 = parseShared(enc.slice(0, 60) + "\n" + enc.slice(60, 140) + "\n" + enc.slice(140) + "\nCheers"); } catch (e) {}
+    ok("Shared recipe still reads with text after it, or with the line wrapped", t2 && t3 && t3.name === "Test bake");
+    ok("Shared recipe reads back the same", back && back.name === "Test bake" && back.items.length === 2 && back.items[0].food.name === "Crème fraîche" && back.items[1].food.per100.carbs === 57.5 && back.cookedWeight === 400 && back.items[0].food.per100.fibre === null);
+    const plan = back ? planImport(back, { x: { id: "x", name: "oats", brand: "", unit: "g", per100: { kj: 1550, protein: 11, fat: 8, carbs: 57.5 } }, y: { id: "y", name: "Crème fraîche", brand: "", unit: "g", per100: { kj: 900, protein: 2, fat: 20, carbs: 3 } } }) : [];
+    ok("Import reuses an identical food and keeps a different one separate", plan.length === 2 && plan[1].match === "x" && plan[0].match === null && plan[0].clash === true);
+    let bad = false; try { parseShared(SHARE_TAG + b64enc(JSON.stringify({ app: "macro-tracker", kind: "recipe", v: 1, recipe: { name: "X", servings: 1, items: [{ amount: 10, food: { name: "Y", per100: { kj: 100 } } }] } }))); } catch (e) { bad = true; }
+    ok("Import refuses an ingredient with missing macros", bad);
+  }
   ok("1 kg of body fat taken as about 32,217 kJ", near(KJ_PER_KG, 32216.8));
   return out;
 }
-const CHECK = selfCheck();
-const CHECK_OK = CHECK.every(c => c.pass);
-if (!CHECK_OK) console.error("Self-check failed", CHECK.filter(c => !c.pass));
+
 
 // ---------- Rendering ----------
 function render() {
@@ -480,7 +492,7 @@ function foodListHTML() {
 function viewRecipes() {
   const rs = Object.values(S.recipes).sort((a, b) => a.name.localeCompare(b.name));
   return `<div class="card"><h2>Recipes<span class="sub">${rs.length}</span></h2>
-    <button class="primary wide" data-act="editRecipe">+ New recipe</button>
+    <div class="row"><button class="primary grow" data-act="editRecipe">+ New recipe</button><button class="grow" data-act="openImportRecipe">Import recipe</button></div>
     <ul class="list" style="margin-top:8px">${rs.length ? rs.map(r => {
       const i = recipeInfo(r);
       return `<li><button class="item" data-act="editRecipe" data-id="${r.id}"><div class="t"><div>${esc(r.name)}</div><div class="muted small">${i.per100 ? `${fmtE(i.servingGrams * i.per100.kj / 100)} per serving (${fmt0(i.servingGrams)} g) · ${i.servings} servings` : "No ingredients yet"}${i.missing.length ? ' · <span class="bad">ingredient missing</span>' : ""}</div></div></button></li>`;
@@ -866,7 +878,7 @@ function recipeDlg() {
     <p class="muted small">Weigh the finished dish (minus the pot) for accurate "per 100 g" logging. Cooking changes weight through water loss, so raw weights would be wrong. If left empty, the raw total is used.</p>
     <label for="rNotes">Notes <span class="muted">optional</span></label><textarea id="rNotes" rows="2">${esc(d.notes || "")}</textarea>
     <div class="preview" id="rPrev"></div>
-    <div class="actions">${d.id ? '<button class="danger" data-act="deleteRecipe">Delete</button>' : ""}<button class="primary" data-act="saveRecipe">Save</button></div>`);
+    <div class="actions">${d.id ? '<button class="danger" data-act="deleteRecipe">Delete</button>' : ""}<button data-act="shareRecipe">Share</button><button class="primary" data-act="saveRecipe">Save</button></div>`);
   recipeCalc();
 }
 function recipeCalc() {
@@ -890,7 +902,8 @@ function recipeAddItem() {
     <div class="actions"><button data-act="recipeBack">Back</button><button data-act="recipeNewFood">+ New food from label</button><button data-act="recipeUsda">Search USDA</button></div>`);
   $("addQ").focus();
 }
-function saveRecipe() {
+function saveRecipe() { if (storeRecipe()) closeDlg(); }
+function storeRecipe() {
   syncDraft(); const d = ui.draft;
   const errs = [];
   if (!d.name.trim()) errs.push("Give the recipe a name.");
@@ -898,9 +911,131 @@ function saveRecipe() {
   if (d.items.some(i => !(i.amount > 0))) errs.push("Every ingredient needs an amount above zero.");
   if (!(d.servings > 0)) errs.push("Enter how many servings it makes.");
   if (d.items.some(i => !S.foods[i.foodId])) errs.push("Remove the deleted ingredient.");
-  if (errs.length) { alert(errs.join("\n")); return; }
+  if (errs.length) { alert(errs.join("\n")); return false; }
   d.id = d.id || uid(); d.name = d.name.trim(); d.updated = Date.now();
-  S.recipes[d.id] = d; save(); closeDlg();
+  S.recipes[d.id] = JSON.parse(JSON.stringify(d)); save(); return true;
+}
+// ---------- Sharing recipes ----------
+// A shared recipe is plain text: a readable recipe, then one line "MT-RECIPE:" + the data (base64).
+// The data carries each ingredient's own figures, so it works on a phone that doesn't have those foods.
+const SHARE_TAG = "MT-RECIPE:";
+const b64enc = str => { const b = new TextEncoder().encode(str); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
+const b64dec = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0)));
+function recipePayload(r, foods = S.foods) {
+  const keep = per100 => { const o = {}; for (const k of NKEYS) if (per100[k] != null) o[k] = r1(per100[k] * 100) / 100; return o; };
+  return { app: "macro-tracker", kind: "recipe", v: 1, recipe: { name: r.name, servings: r.servings, cookedWeight: r.cookedWeight > 0 ? r.cookedWeight : null, notes: r.notes || "",
+    items: r.items.map(it => { const f = foods[it.foodId]; return { amount: it.amount, food: { name: f.name, brand: f.brand || "", unit: f.unit || "g", per100: keep(f.per100), serving: f.serving || null } }; }) } };
+}
+function recipeShareText(r) {
+  const i = recipeInfo(r), per = i.servingGrams * i.per100.kj / 100;
+  const kj = x => Math.round(x).toLocaleString() + " kJ (" + Math.round(x / KJ_PER_KCAL).toLocaleString() + " Cal)";
+  const lines = [r.name, `${r.servings} servings · ${kj(per)} per serving (${Math.round(i.servingGrams)} g)`, "", "Ingredients:"];
+  for (const it of r.items) { const f = S.foods[it.foodId]; lines.push(`- ${r1(it.amount)} ${f.unit || "g"} ${f.name}${f.brand ? " (" + f.brand + ")" : ""}`); }
+  if (r.cookedWeight > 0) lines.push("", `Cooked weight: ${Math.round(r.cookedWeight)} g`);
+  if (r.notes) lines.push("", r.notes);
+  lines.push("", "To add it to Macro Tracker: copy this whole message, then Recipes > Import recipe > paste.", SHARE_TAG + b64enc(JSON.stringify(recipePayload(r))));
+  return lines.join("\n");
+}
+// Read shared text (or a .json/.txt file's contents) and check every value. Throws a plain-English error.
+function parseShared(text) {
+  text = String(text || "");
+  let raw;
+  const at = text.indexOf(SHARE_TAG);
+  if (at >= 0) {
+    // The data is one line. Some apps wrap long lines, so also take following lines made only of data characters.
+    const lines = text.slice(at + SHARE_TAG.length).split(/\r?\n/).map(l => l.trim());
+    let data = lines[0];
+    for (let i = 1; i < lines.length && /^[A-Za-z0-9+/=]+$/.test(lines[i]) && !data.endsWith("="); i++) data += lines[i];
+    try { raw = JSON.parse(b64dec(data)); } catch (e) { throw new Error("The recipe data line is damaged or cut off. Copy the whole message."); }
+  }
+  else { try { raw = JSON.parse(text); } catch (e) { throw new Error("No recipe found. Paste the whole shared message, including the line starting " + SHARE_TAG); } }
+  if (!raw || raw.app !== "macro-tracker" || raw.kind !== "recipe" || !raw.recipe) throw new Error("This isn't a shared Macro Tracker recipe.");
+  if (raw.v > 1) throw new Error("This recipe was shared from a newer version of the app. Update the app first.");
+  const r = raw.recipe, str = (x, n) => typeof x === "string" ? x.slice(0, n).trim() : "";
+  const out = { name: str(r.name, 120), servings: num(r.servings), cookedWeight: r.cookedWeight == null ? null : num(r.cookedWeight), notes: str(r.notes, 2000), items: [] };
+  if (!out.name) throw new Error("The recipe has no name.");
+  if (!(out.servings > 0)) throw new Error("The recipe's number of servings isn't valid.");
+  if (out.cookedWeight != null && !(out.cookedWeight > 0)) throw new Error("The recipe's cooked weight isn't valid.");
+  if (!Array.isArray(r.items) || !r.items.length || r.items.length > 100) throw new Error("The recipe's ingredient list isn't valid.");
+  for (const it of r.items) {
+    const f = it && it.food, amount = num(it && it.amount);
+    if (!f || !(amount > 0)) throw new Error("An ingredient has no valid amount.");
+    const food = { name: str(f.name, 120), brand: str(f.brand, 80), unit: f.unit === "mL" ? "mL" : "g", per100: {}, serving: null };
+    if (!food.name) throw new Error("An ingredient has no name.");
+    for (const k of NKEYS) { const v = f.per100 ? f.per100[k] : null; food.per100[k] = (typeof v === "number" && isFinite(v) && v >= 0) ? v : null; }
+    if (food.per100.kj == null || ["protein", "fat", "carbs"].some(k => food.per100[k] == null)) throw new Error(`"${food.name}" is missing its energy or macro figures.`);
+    if (f.serving && num(f.serving.size) > 0) food.serving = { size: num(f.serving.size), name: str(f.serving.name, 60) };
+    out.items.push({ amount, food });
+  }
+  return out;
+}
+// Decide, for each ingredient, whether an identical food is already in the library (reuse it) or it's new.
+function sameFood(a, b) {
+  if (a.name.trim().toLowerCase() !== b.name.trim().toLowerCase() || (a.brand || "").trim().toLowerCase() !== (b.brand || "").trim().toLowerCase() || (a.unit || "g") !== (b.unit || "g")) return false;
+  return ["kj", "protein", "fat", "carbs"].every(k => Math.abs((a.per100[k] || 0) - (b.per100[k] || 0)) <= (k === "kj" ? 2 : 0.05));
+}
+function planImport(rec, foods = S.foods) {
+  return rec.items.map(it => {
+    const match = Object.values(foods).find(f => sameFood(f, it.food) || sameFood(f, { ...it.food, name: it.food.name + " (imported)" }));
+    const clash = !match && Object.values(foods).some(f => f.name.trim().toLowerCase() === it.food.name.trim().toLowerCase());
+    return { ...it, match: match ? match.id : null, clash };
+  });
+}
+function shareRecipe() {
+  if (!storeRecipe()) return;
+  const r = S.recipes[ui.draft.id], text = recipeShareText(r);
+  ui.shareText = text; ui.shareName = r.name;
+  openDlg(`<h2>Share "${esc(r.name)}"</h2><p class="muted small">The recipe goes as a message with its ingredients' nutrition figures, so it works on a phone that doesn't have these foods. Saved changes are included.</p>
+    <div class="actions" style="justify-content:stretch">${navigator.share ? '<button class="primary grow" data-act="shareNow">Share…</button>' : ""}<button class="grow" data-act="shareCopy">Copy</button><button class="grow" data-act="shareFile">Save as file</button></div>
+    <details><summary>Show message</summary><pre class="small" style="white-space:pre-wrap;word-break:break-all">${esc(text)}</pre></details>`);
+}
+async function shareNow() {
+  try { await navigator.share({ title: ui.shareName, text: ui.shareText }); }
+  catch (e) { if (e && e.name !== "AbortError") alert("Couldn't open sharing. Use Copy instead."); }
+}
+async function shareCopy() {
+  try { await navigator.clipboard.writeText(ui.shareText); alert("Copied. Paste it into a message, email or note."); }
+  catch (e) { alert("Couldn't copy automatically. Open 'Show message' and copy the text by hand."); }
+}
+function shareFile() {
+  const blob = new Blob([ui.shareText], { type: "text/plain" }), a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "recipe-" + ui.shareName.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").toLowerCase().slice(0, 40) + ".txt";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function openImportRecipe() {
+  openDlg(`<h2>Import recipe</h2><p class="muted small">Paste a recipe someone shared from Macro Tracker, or choose the file.</p>
+    <textarea id="impText" rows="6" placeholder="Paste the whole message here"></textarea>
+    <input type="file" id="impFile" accept=".txt,.json,text/plain,application/json" style="display:none" data-change="impFile">
+    <div class="actions"><button data-act="impPickFile">Choose file</button><button class="primary" data-act="impCheck">Next</button></div>`);
+}
+function impCheck(text) {
+  let rec;
+  try { rec = parseShared(text != null ? text : val("impText")); } catch (e) { alert(e.message); return; }
+  const plan = planImport(rec); ui.impRec = rec; ui.impPlan = plan;
+  const info = recipeInfo({ items: plan.map((p, i) => ({ foodId: "i" + i, amount: p.amount })), cookedWeight: rec.cookedWeight, servings: rec.servings }, Object.fromEntries(plan.map((p, i) => ["i" + i, p.food])));
+  const fresh = plan.filter(p => !p.match);
+  openDlg(`<h2>${esc(rec.name)}</h2>
+    <p class="small">${fmt1(rec.servings)} servings · <b>${fmtE(info.servingGrams * info.per100.kj / 100)}</b> per serving (${fmt0(info.servingGrams)} g)${rec.cookedWeight ? ` · cooked ${fmt0(rec.cookedWeight)} g` : ""}</p>
+    <h3>Ingredients</h3><ul class="list">${plan.map(p => `<li style="padding:8px 0"><div>${fmt1(p.amount)} ${esc(p.food.unit)} ${esc(p.food.name)}${p.food.brand ? ` <span class="muted">${esc(p.food.brand)}</span>` : ""}</div>
+      <div class="muted small">${fmtE(p.food.per100.kj)} · P ${fmt1(p.food.per100.protein)} · F ${fmt1(p.food.per100.fat)} · C ${fmt1(p.food.per100.carbs)} per 100 ${esc(p.food.unit)} · ${p.match ? '<span class="ok">already in your foods</span>' : "<b>new food</b>" + (p.clash ? " (you have a different food with this name, so it'll be added as “" + esc(p.food.name) + " (imported)”)" : "")}</div></li>`).join("")}</ul>
+    ${fresh.length ? `<div class="note info">${fresh.length} new food${fresh.length > 1 ? "s" : ""} will be added to your library. These figures come from whoever shared the recipe: check they look right.</div>` : ""}
+    ${S.recipes && Object.values(S.recipes).some(r => r.name.toLowerCase() === rec.name.toLowerCase()) ? `<div class="note warn">You already have a recipe called "${esc(rec.name)}". This one will be added as "${esc(rec.name)} (imported)".</div>` : ""}
+    <div class="actions"><button data-act="openImportRecipe">Back</button><button class="primary" data-act="impDo">Import</button></div>`);
+}
+function impDo() {
+  const rec = ui.impRec, plan = ui.impPlan; if (!rec) return;
+  const items = plan.map(p => {
+    let id = p.match;
+    if (!id || !S.foods[id]) {
+      id = uid();
+      S.foods[id] = { id, name: p.food.name + (p.clash ? " (imported)" : ""), brand: p.food.brand, unit: p.food.unit, per100: { ...p.food.per100 }, serving: p.food.serving, source: "import", sourceRef: "with recipe " + rec.name, updated: Date.now() };
+    }
+    return { foodId: id, amount: p.amount };
+  });
+  const clash = Object.values(S.recipes).some(r => r.name.toLowerCase() === rec.name.toLowerCase());
+  const id = uid();
+  S.recipes[id] = { id, name: rec.name + (clash ? " (imported)" : ""), items, servings: rec.servings, cookedWeight: rec.cookedWeight, notes: rec.notes, updated: Date.now() };
+  save(); closeDlg(); alert(`Imported "${S.recipes[id].name}".`);
 }
 function deleteRecipe() {
   if (!confirm(`Delete recipe "${ui.draft.name}"? Days you've already logged keep their figures.`)) return;
@@ -1030,7 +1165,8 @@ const ACT = {
   recipeNewFood: () => { const draft = ui.draft; editFood(null); ui.after = { type: "recipe", draft }; },
   recipeUsda: () => { const draft = ui.draft; openUsda({ type: "recipe", draft }); },
   editPerson: el => editPerson(el.dataset.id), savePerson, deletePerson,
-  exportData, importData: () => $("importFile").click()
+  exportData, importData: () => $("importFile").click(),
+  shareRecipe, shareNow, shareCopy, shareFile, openImportRecipe, impPickFile: () => $("impFile").click(), impCheck: () => impCheck(), impDo
 };
 const INPUT = {
   foodQ: el => { ui.foodQ = el.value; $("foodList").innerHTML = foodListHTML(); },
@@ -1046,6 +1182,7 @@ const CHANGE = {
   extraNut: el => { const k = el.dataset.key, a = S.settings.extraNutrients.filter(x => x !== k); if (el.checked) a.push(k); S.settings.extraNutrients = a; save(); render(); },
   usdaKey: el => { S.settings.usdaKey = el.value.trim(); save(); },
   importFile: el => importFile(el),
+  impFile: el => { const f = el.files && el.files[0]; if (!f) return; if (f.size > 1e6) { alert("That file is too big to be a recipe."); return; } f.text().then(t => impCheck(t)); },
   amtPrev: () => { $("amtPreview").innerHTML = amountPreview(ui.src); },
   foodBasis: foodCheck, foodCheck, personSex: personForm, personMode: personForm, personOv: personForm
 };
@@ -1095,6 +1232,12 @@ let swStatus = "";
   }).catch(() => { swStatus = "Offline use couldn't be set up."; });
 })();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// Run the self-check last, once every part of the app is defined. A crash inside it counts as a failure.
+let CHECK;
+try { CHECK = selfCheck(); } catch (e) { CHECK = [{ name: "Self-check crashed: " + e.message, pass: false }]; }
+const CHECK_OK = CHECK.every(c => c.pass);
+if (!CHECK_OK) console.error("Self-check failed", CHECK.filter(c => !c.pass));
 
 render();
 </script>

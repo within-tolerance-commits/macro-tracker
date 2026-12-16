@@ -29,6 +29,8 @@ Read this before changing anything. The owner is new to coding. Explain changes 
 - Nutrients are listed in `NUTRIENTS`; to track a new one, add a line there. Old foods show it as unknown.
 - **Saved data must survive updates.** If the shape changes, bump `SCHEMA` and migrate in `migrate()`. Never drop data. Unreadable data is kept under another key, never deleted.
 - Backup export/import (JSON). Import keeps the replaced data under `mt.v1.beforeImport`.
+- Recipe sharing (from v1.2.0): plain text, a readable recipe then one line `MT-RECIPE:` + base64 JSON (`{app, kind:"recipe", v:1, recipe:{name, servings, cookedWeight, notes, items:[{amount, food:{name, brand, unit, per100, serving}}]}}`). Shared via the phone's Share menu, Copy, or a .txt file. Import validates every value (`parseShared`), shows a preview, reuses identical foods already in the library, and adds the rest as new foods (`source: "import"`; " (imported)" added to the name if it clashes). If `v` changes, keep reading v1.
+- `selfCheck()` runs at the end of the script (after every function and constant exists); a crash inside it counts as a failure.
 
 ## How to work on it
 - Work on a branch named for the version (e.g. `v1.1.0`). Never commit straight to `main`. The owner says "merge" after checking.
