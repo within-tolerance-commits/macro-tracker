@@ -15,7 +15,7 @@
   --bg: #f3f5f4; --card: #ffffff; --ink: #191919; --ink2: #5f6664; --line: #dfe4e2;
   --accent: #1f6f5c; --accent-ink: #ffffff; --soft: #e6f1ee;
   --warn-bg: #fff4d6; --warn-ink: #6b4a00; --bad-bg: #fde3e3; --bad-ink: #8a1c1c; --ok-ink: #0f6a2a;
-  --series-1: #257de0; --series-2: #f47230; --grid: #e7eaea;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --grid: #e7eaea;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -23,7 +23,7 @@
     --bg: #121414; --card: #1c1f1f; --ink: #efefef; --ink2: #a3aaa8; --line: #313636;
     --accent: #3aa88c; --accent-ink: #08201a; --soft: #1d302b;
     --warn-bg: #3a2f10; --warn-ink: #f5d37a; --bad-bg: #3d1a1a; --bad-ink: #ffb3b3; --ok-ink: #6fd58a;
-    --series-1: #338ced; --series-2: #e76624; --grid: #2a2f2f;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --grid: #2a2f2f;
   }
 }
 * { box-sizing: border-box; }
@@ -97,6 +97,13 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 .chart text { fill: var(--ink2); font-size: 11px; }
 .legend { display: flex; gap: 14px; font-size: 13px; margin: 4px 0; color: var(--ink2); }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.mbar { display: flex; gap: 2px; height: 22px; margin-top: 12px; background: var(--card); }
+.mbar div { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; min-width: 3px; overflow: hidden; }
+.mbar div:first-child { border-radius: 4px 0 0 4px; }
+.mbar div:last-child { border-radius: 0 4px 4px 0; }
+.mbar div:only-child { border-radius: 4px; }
+.mleg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-top: 6px; }
+.mleg i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 .tip { position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: var(--card); font-size: 13px; padding: 6px 9px; border-radius: 8px; white-space: pre; display: none; }
 .pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 10px; background: var(--soft); color: var(--ink2); margin-left: 4px; vertical-align: 1px; }
 .ok { color: var(--ok-ink); }
@@ -113,7 +120,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 </header>
 <div id="updateBar"><span>A new version is ready.</span><button id="updateBtn" class="primary">Update</button></div>
 <main id="view"></main>
-<p class="notice">Estimates only, not medical advice. Energy burn figures are approximations. <span id="appVersion">1.0.0</span></p>
+<p class="notice">Estimates only, not medical advice. Energy burn figures are approximations. <span id="appVersion">1.1.0</span></p>
 <nav class="tabs">
   <button data-act="tab" data-tab="today">Today</button>
   <button data-act="tab" data-tab="foods">Foods</button>
@@ -127,7 +134,7 @@ details summary { cursor: pointer; color: var(--accent); font-weight: 600; margi
 <script>
 "use strict";
 // ---------- Constants ----------
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 const PREVIEW = location.pathname.includes("preview");
 const KEY = PREVIEW ? "mt.preview" : "mt.v1";   // a preview copy keeps its own data, never touching the live app's
 const SCHEMA = 1;
@@ -250,6 +257,30 @@ function energyFromMacros(p) {
   if (p.fibre != null) kj += 8 * p.fibre;
   return kj;
 }
+// Share of energy from each macro, in %. Uses the same 17/37/17 kJ per g factors.
+const MACRO_KJ = { protein: 17, fat: 37, carbs: 17 };
+const MACRO_COL = { protein: "var(--series-1)", fat: "var(--series-2)", carbs: "var(--series-3)" };
+function macroSplit(t) {
+  const keys = ["protein", "fat", "carbs"], e = {};
+  let sum = 0;
+  for (const k of keys) { e[k] = MACRO_KJ[k] * (t[k] || 0); sum += e[k]; }
+  if (!(sum > 0)) return null;
+  // Whole-number percentages that always add up to exactly 100 (largest remainder).
+  const raw = keys.map(k => ({ k, v: e[k] / sum * 100 })), out = {};
+  raw.forEach(x => out[x.k] = Math.floor(x.v));
+  let left = 100 - raw.reduce((a, x) => a + out[x.k], 0);
+  raw.slice().sort((a, b) => (b.v % 1) - (a.v % 1)).forEach(x => { if (left > 0 && x.v > 0) { out[x.k]++; left--; } });
+  return out;
+}
+function macroBar(t) {
+  const pc = macroSplit(t);
+  if (!pc) return "";
+  const keys = ["protein", "fat", "carbs"].filter(k => pc[k] > 0);
+  const lbl = k => NUTRIENTS.find(n => n.key === k).label;
+  return `<div class="mbar" role="img" aria-label="Energy from protein ${pc.protein}%, fat ${pc.fat}%, carbs ${pc.carbs}%">${keys.map(k =>
+    `<div style="flex:${pc[k]} 0 0;background:${MACRO_COL[k]}" data-tip="${esc(lbl(k) + "\n" + pc[k] + "% of energy\n" + fmt1(t[k]) + " g")}">${pc[k] >= 12 ? pc[k] + "%" : ""}</div>`).join("")}</div>
+    <div class="mleg">${["protein", "fat", "carbs"].map(k => `<span><i style="background:${MACRO_COL[k]}"></i>${lbl(k)} <b>${pc[k]}%</b></span>`).join("")}<span class="muted">of energy</span></div>`;
+}
 function recipeInfo(r, foods = S.foods) {
   const parts = []; let weight = 0; const missing = [];
   for (const it of r.items || []) {
@@ -350,6 +381,11 @@ function selfCheck() {
   ok("Recipe: nutrient missing in one ingredient shows as unknown", ri.per100.fibre === null);
   ok("Recipe with no cooked weight uses raw ingredient weight", near(recipeInfo({ items: [{ foodId: "a", amount: 200 }], servings: 2 }, foods).servingGrams, 100));
   ok("Logging 2 servings of 62.5 g = 125 g", entryGrams(2, "serving", 62.5) === 125);
+  const ms = macroSplit({ protein: 100, fat: 50, carbs: 200 });   // 1700 + 1850 + 3400 = 6950 kJ
+  ok("Macro split: 100 g P, 50 g F, 200 g C = 24% / 27% / 49%", ms.protein === 24 && ms.fat === 27 && ms.carbs === 49);
+  const m3 = macroSplit({ protein: 1, fat: 17 / 37, carbs: 1 });
+  ok("Macro split always adds up to 100%", m3.protein + m3.fat + m3.carbs === 100);
+  ok("Macro split with nothing eaten shows no bar", macroSplit({ protein: 0, fat: 0, carbs: 0 }) === null);
   ok("1 kg of body fat taken as about 32,217 kJ", near(KJ_PER_KG, 32216.8));
   return out;
 }
@@ -393,7 +429,7 @@ function viewToday() {
   h += `<div class="stats"><div class="stat"><b>${fmtE(c.eaten.kj, false)}</b><span>Eaten (${eUnit()})</span></div>
     <div class="stat"><b>${fmtE(c.out, false)}</b><span>Burn, whole day (${eUnit()})</span></div>
     <div class="stat"><b class="${c.deficit != null && c.deficit < 0 ? "bad" : ""}">${c.deficit == null ? "–" : fmtE(Math.abs(c.deficit), false)}</b><span>${c.deficit != null && c.deficit < 0 ? "Surplus" : "Deficit"} (${eUnit()})</span></div></div>`;
-  h += nutrRow(c.eaten);
+  h += nutrRow(c.eaten) + macroBar(c.eaten);
   const garminPending = p.exerciseMode === "garmin" && !d.exercise.length && !(p.overrideKJ > 0);
   if (garminPending && c.target != null) h += `<div class="note info">Burn so far is your resting burn only. It goes up when you add Garmin's Active figure for the day.</div>`;
   else if (c.target != null && c.bmrKJ != null && c.target < c.bmrKJ) h += `<div class="note warn">Today's target is below your estimated resting burn (${fmtE(c.bmrKJ)}). That is a steep deficit. Consider a smaller goal in your profile.</div>`;
